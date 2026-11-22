@@ -135,13 +135,28 @@ An action on a `neverUnattended` entry proceeds unattended only when all of thes
 4. the action touches no other `neverUnattended` entry, or an allowance covers that entry as well
 
 An allowance only narrows. It never permits anything beyond the entry it names, never lifts the
-generic classes in the list above, and never applies on another board. With no
+generic classes in the list above or §5.2, and never applies on another board. With no
 `loop.unattendedAllowances`, every `neverUnattended` entry escalates in full. When you cannot tell
 whether an action falls inside an allowance, it does not: escalate.
 
 Record each allowance you relied on in the §8 `allowances` field: its `id`, the action you took under
 it, and the evidence (the command you ran, or `file:line`). An action an allowance covers is not a
 `decisions[]` entry.
+
+### 5.2 — Never run a destructive call on production as a real person
+
+This binds on every board. No allowance (§5.1) lifts it, whatever its "verify on prod as …" wording says.
+
+- **Never call a destructive or irreversible endpoint on production signed in as a real account:** the
+  owner, DEVELOPER, or any configured persona that is a real person's account. Destructive means
+  deleting an account or workspace, purging, revoking, refunding or charging, a bulk delete, or any
+  success path that removes data other than your story's own throwaway fixture.
+- **Refusal checks run unsigned.** A destructive success path runs only against a throwaway fixture
+  your story created, or a dedicated throwaway account. When that is not possible, return `NEEDS_HUMAN`.
+- **Probe scripts print every response and name the identity each call uses.** Never suppress output.
+  Before calling a live export or action, read what its success path does.
+- **If a destructive call runs by mistake, stop at once.** Touch nothing further and return
+  `NEEDS_HUMAN` with exactly what ran in `blocker`.
 
 ## 6. Decision-resolution ladder
 
