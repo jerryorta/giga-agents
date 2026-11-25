@@ -30,3 +30,7 @@ The hook reads the top-level `standards` key of `.claude/giga/config.json`. Path
 | `standards.everyArtifact` | `[{ match, sections, antiPatterns }]`: headings and ids added to whichever artifact matched | nothing added |
 
 `match` globs are tested against the path relative to the repo root, and in each list the first entry that matches wins.
+
+## Google Cloud access guard
+
+`hooks/guard-google-api-access.py` runs on every Bash, Write, Edit and MultiEdit call in every repo, ignoring `.claude/giga/config.json`. It denies a Bash command that pairs an HTTP client such as `curl` or `urllib` with a `googleapis.com` or `firebaseio.com` host, or that runs `print-access-token`, and a scratch script (under a temp or scratchpad directory) that does the same. It allows the `gcloud`, `bq` and `firebase` CLIs, client libraries, `uv run --with google-api-python-client`, searches that only mention a host, OAuth scope URLs and any write to repo source. It needs only `python3`.
