@@ -414,21 +414,60 @@ class Ship:
         if d.get("state") != "MERGED" or not d.get("mergedAt"):
             raise Stop("verify", f"PR #{n} reads {d.get('state')} after the merge", state)
         msha = (d.get("mergeCommit") or {}).get("oid", "")[:7]
-        git("checkout", "-q", c.main, cwd=c.root)
         git("fetch", "-q", "origin", cwd=c.root)
-        git("pull", "-q", "--ff-only", cwd=c.root)
-        lr = git("rev-list", "--left-right", "--count", f"{c.main}...origin/{c.main}", cwd=c.root)[1].split()
-        if lr and lr[0] != "0":
-            self.warn(f"local {c.main} has {lr[0]} commit(s) origin/{c.main} lacks — check before the next story")
-        if git("rev-parse", "-q", "--verify", f"refs/heads/{c.branch}", cwd=c.root)[0] == 0:
-            git("branch", "-D", c.branch, cwd=c.root)
+        landed = self.onto_main_line()
+        local = "kept — still checked out here, delete it by hand"
+        if landed:
+            if git("rev-parse", "-q", "--verify", f"refs/heads/{c.branch}", cwd=c.root)[0]:
+                local = "already gone"
+            elif git("branch", "-D", c.branch, cwd=c.root)[0]:
+                local = "not deleted — delete it by hand"
+            else:
+                local = "deleted"
+        remote = "already gone"
         if git("ls-remote", "--heads", "origin", c.branch, cwd=c.root)[1]:
-            git("push", "-q", "origin", "--delete", c.branch, cwd=c.root)
+            remote = "not deleted — delete it by hand" if git("push", "-q", "origin", "--delete", c.branch,
+                                                              cwd=c.root)[0] else "deleted"
         git("remote", "prune", "origin", cwd=c.root)
         self.res["mergeSha"] = msha
         self.row("Merged", f"PR #{n} → {msha} on {c.main} ({c.method}) — {pr['url']}")
-        self.row("Branch", f"{c.branch} deleted (local + remote) · local {c.main} synced ✓")
+        self.row("Branch", f"{c.branch}: local {local} · remote {remote}")
+        self.row("Checkout", landed or f"still on {c.branch} — could not leave it")
         return msha
+
+    def main_elsewhere(self):
+        """The path of another worktree of this repository that has the main branch checked out."""
+        c, path = self.c, None
+        for line in git("worktree", "list", "--porcelain", cwd=c.root)[1].splitlines():
+            if line.startswith("worktree "):
+                path = line[len("worktree "):]
+            elif line == f"branch refs/heads/{c.main}" and path and \
+                    Path(path).resolve() != Path(c.root).resolve():
+                return path
+        return None
+
+    def onto_main_line(self):
+        """Leave the story branch for the main line; returns what happened, or None if this checkout could not move.
+
+        A worktree cannot check out a main branch another worktree holds, so it detaches at
+        origin/<main> instead and leaves that other checkout alone."""
+        c = self.c
+        elsewhere = self.main_elsewhere()
+        if elsewhere:
+            if git("checkout", "-q", "--detach", f"origin/{c.main}", cwd=c.root)[0]:
+                self.warn(f"could not detach at origin/{c.main} — {c.branch} is still checked out here")
+                return None
+            return f"detached at origin/{c.main} ({c.main} is checked out at {elsewhere}, left untouched)"
+        if git("checkout", "-q", c.main, cwd=c.root)[0]:
+            self.warn(f"could not check out {c.main} — {c.branch} is still checked out here")
+            return None
+        if git("pull", "-q", "--ff-only", cwd=c.root)[0]:
+            self.warn(f"local {c.main} did not fast-forward to origin/{c.main} — check before the next story")
+            return f"on {c.main}, not synced"
+        lr = git("rev-list", "--left-right", "--count", f"{c.main}...origin/{c.main}", cwd=c.root)[1].split()
+        if lr and lr[0] != "0":
+            self.warn(f"local {c.main} has {lr[0]} commit(s) origin/{c.main} lacks — check before the next story")
+        return f"local {c.main} synced ✓"
 
     def land_epic_branch(self):
         c = self.c
@@ -443,6 +482,7 @@ class Ship:
 
     def land_direct(self):
         c, story = self.c, self.c.branch
+        elsewhere = self.main_elsewhere()
         for attempt in (1, 2):
             if git("fetch", "-q", "origin", c.main, cwd=c.root)[0]:
                 raise Stop("fetch", f"could not fetch origin/{c.main}", "commit safe on the story branch")
@@ -451,7 +491,16 @@ class Ship:
                     git("rebase", "--abort", cwd=c.root)
                     raise Stop("rebase", "rebase conflict — not merged",
                                f"commit safe on the story branch; {c.main} untouched")
-            git("checkout", "-q", c.main, cwd=c.root)
+            if elsewhere:
+                rc, _, err = git("push", "-q", "origin", f"HEAD:{c.main}", cwd=c.root)
+                if not rc:
+                    break
+                if "protected" in err.lower() or "rule" in err.lower() or attempt == 2:
+                    raise Stop("push", tail(err), f"commit safe on the story branch; origin/{c.main} unchanged — "
+                               f"never force-push")
+                continue
+            if git("checkout", "-q", c.main, cwd=c.root)[0]:
+                raise Stop("checkout", f"could not check out {c.main}", f"commit safe on the story branch; {c.main} untouched")
             if git("merge", "-q", "--ff-only", story, cwd=c.root)[0]:
                 extra = git("log", "--oneline", f"origin/{c.main}..{c.main}", cwd=c.root)[1]
                 git("checkout", "-q", story, cwd=c.root)
@@ -465,9 +514,18 @@ class Ship:
             if "protected" in err.lower() or "rule" in err.lower() or attempt == 2:
                 raise Stop("push", tail(err), f"local {c.main} is ahead of origin — push it yourself, "
                            f"or switch the board to \"pr\" with /giga-workflow:epic-config {c.board}; never force-push")
-        sha = git("log", "-1", "--format=%h", "-E", f"--grep={c.krx}", c.main, cwd=c.root)[1]
-        git("branch", "-D", story, cwd=c.root)
-        self.row("Pushed", f"{c.main} ✓ (fast-forward) · {story} deleted (local)")
+        if elsewhere:
+            sha = git("log", "-1", "--format=%h", "-E", f"--grep={c.krx}", "HEAD", cwd=c.root)[1]
+            git("fetch", "-q", "origin", c.main, cwd=c.root)
+            landed = self.onto_main_line()
+        else:
+            sha = git("log", "-1", "--format=%h", "-E", f"--grep={c.krx}", c.main, cwd=c.root)[1]
+            landed = f"on {c.main}"
+        deleted = bool(landed) and git("branch", "-D", story, cwd=c.root)[0] == 0
+        self.row("Pushed", f"origin/{c.main} ✓ (fast-forward) · {story} "
+                 + ("deleted (local)" if deleted else "kept — delete it by hand"))
+        if elsewhere:
+            self.row("Checkout", landed or f"still on {story} — could not leave it")
         return sha
 
     def comment(self, heading, paragraphs):

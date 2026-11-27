@@ -155,14 +155,26 @@ class ShipTest(unittest.TestCase):
         self.git("checkout", "-q", "-b", "feat/abc-1-first")
         (self.work / "a.txt").write_text("two\n")
 
-    def ship(self, until="merged", board="abc", **extra):
+    def story_in_worktree(self):
+        wt = self.tmp / "wt"
+        self.git("worktree", "add", "-q", "-b", "feat/abc-1-first", str(wt), "main")
+        subprocess.run(["cp", "-R", str(self.work / ".claude"), str(wt / ".claude")], check=True)
+        (wt / "a.txt").write_text("two\n")
+        return wt
+
+    def preflight(self, *flags, cwd=None):
+        p = subprocess.run(["python3", str(SHIP), "preflight", "abc", "ABC-1", *flags], cwd=cwd or self.work,
+                           env=self.env, capture_output=True, text=True)
+        return p.returncode, p.stdout
+
+    def ship(self, until="merged", board="abc", cwd=None, **extra):
         handoff = {"board": board, "key": "ABC-1", "until": until, "nextStory": True,
                    "commit": {"subject": "feat(web): ABC-1 do the first thing", "trailer": "Co-Authored-By: t"},
                    "prBody": "## Summary\n- x\n", "shipped": "did the first thing",
                    "outcome": {"text": "It shipped.", "pins": ["x holds — pinned by `a.spec.ts`"]}, **extra}
         f = self.tmp / "handoff.json"
         f.write_text(json.dumps(handoff))
-        p = subprocess.run(["python3", str(SHIP), "run", str(f)], cwd=self.work, env=self.env,
+        p = subprocess.run(["python3", str(SHIP), "run", str(f)], cwd=cwd or self.work, env=self.env,
                            capture_output=True, text=True)
         result = json.loads(p.stdout.rsplit("RESULT ", 1)[1]) if "RESULT " in p.stdout else {}
         return p.returncode, p.stdout + p.stderr, result
@@ -266,6 +278,61 @@ class ShipTest(unittest.TestCase):
         self.assertTrue(res["epicClosed"])
         self.assertEqual(self.state()["issues"]["ABC-100"]["status"], "Done")
         self.assertIn("Next:      none — All done", out)
+
+    def test_pr_merged_from_worktree_while_main_is_checked_out_elsewhere(self):
+        self.board()
+        wt = self.story_in_worktree()
+        main_before = self.git("rev-parse", "main")
+        code, out, res = self.ship(cwd=wt)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(res["ticket"], "Done")
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=wt), "HEAD")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), self.git("rev-parse", "origin/main", cwd=wt))
+        self.assertNotIn("feat/abc-1-first", self.git("branch"))
+        self.assertIn(f"detached at origin/main (main is checked out at {self.work}", out.replace(
+            str(self.work.resolve()), str(self.work)))
+        self.assertIn("local deleted", out)
+        self.assertEqual((self.git("rev-parse", "--abbrev-ref", "HEAD"), self.git("rev-parse", "main")),
+                         ("main", main_before))
+
+    def test_direct_from_worktree_while_main_is_checked_out_elsewhere(self):
+        self.board("direct")
+        wt = self.story_in_worktree()
+        code, out, res = self.ship(until="review", cwd=wt)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.git("show", "origin/main:a.txt"), "two")
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=wt), "HEAD")
+        self.assertNotIn("feat/abc-1-first", self.git("branch"))
+        self.assertIn("deleted (local)", out)
+
+    def test_preflight_merge_resumes_an_open_pr(self):
+        self.board()
+        self.story()
+        code, out, res = self.ship(until="review")
+        self.assertEqual((code, self.state()["prs"][0]["state"]), (0, "OPEN"), out)
+        code, out = self.preflight()
+        self.assertEqual(code, 1)
+        self.assertIn("Refuse:      PR #1 is already open", out)
+        code, out = self.preflight("--merge")
+        self.assertEqual(code, 0, out)
+        self.assertIn("will merge it (resume)", out)
+        self.assertIn("Refuse:      none", out)
+        code, out, res = self.ship()
+        self.assertEqual(code, 0, out)
+        self.assertEqual((res["pr"], res["ticket"]), (1, "Done"))
+        self.assertEqual(self.state()["prs"][0]["state"], "MERGED")
+
+    def test_preflight_merge_still_refuses_a_merged_pr(self):
+        self.board()
+        self.story()
+        self.git("commit", "-q", "-am", "feat(web): ABC-1 do the first thing")
+        st = self.state()
+        st["prs"].append({"number": 1, "url": "https://github.test/o/r/pull/1", "state": "MERGED",
+                          "head": "feat/abc-1-first", "mss": ["CLEAN"]})
+        self.state(st)
+        code, out = self.preflight("--merge")
+        self.assertEqual(code, 1)
+        self.assertIn("Refuse:      PR #1 is already merged", out)
 
     def test_preflight_refuses_on_main(self):
         self.board()

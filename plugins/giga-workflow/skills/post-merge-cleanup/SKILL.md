@@ -62,6 +62,12 @@ Save the branch name for later steps.
    git stash push -m "post-merge-cleanup: auto-stash"
    ```
 
+   **In a git worktree, check first whether `<git.mainBranch>` is checked out elsewhere:** `git worktree list --porcelain` shows a `branch refs/heads/<git.mainBranch>` line under another `worktree` path. If it is, git refuses to check it out here.
+   - In steps 3 and 4, use `git fetch origin <git.mainBranch> && git checkout --detach origin/<git.mainBranch>` in place of the checkout and pull.
+   - Leave the other worktree's `<git.mainBranch>` untouched.
+   - Report this checkout as detached at `origin/<git.mainBranch>`.
+   - Any switch that fails is a stop: the branch is still checked out, so do not try to delete it.
+
 3. **If the current branch IS the branch to be cleaned up:**
    - Switch to the main branch:
      ```
