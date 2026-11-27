@@ -1,6 +1,6 @@
 ---
 name: epic-story-ship
-description: Take a finished epic story all the way to main and Done in one pass — `/giga-workflow:epic-evolution-audit` (sibling stories checked against what shipped), then `/giga-workflow:epic-story-complete --merge`, whose one script call commits in strict Commitizen format, pushes, opens the PR, moves the ticket to In Review, merges per `git.mergeMethod`, verifies MERGED, syncs local main, moves the ticket to Done, reconciles the wave plan, and commits and pushes any approved pending changes in the board's secrets repos (the board's `secretsRepo` payload repo + the shared `secrets.sharedRepo`). ONE confirmation gate at the start covers the whole run; there is no second "merge?" prompt. Use when a story is done and reviewed and the user wants it merged without stopping at the PR — "ship and merge", "complete and merge", "commit, PR and merge", "take it to Done", "ship it all the way", or `/giga-workflow:epic-story-ship` directly. Use `/giga-workflow:epic-story-complete` instead when the PR needs a human review before it merges.
+description: Take a finished epic story all the way to main and Done in one pass — `/giga-workflow:epic-evolution-audit` (sibling stories checked against what shipped), then `/giga-workflow:epic-story-complete --merge`, whose one script call commits in strict Commitizen format, pushes, opens the PR, moves the ticket to In Review, merges per `git.mergeMethod`, verifies MERGED, syncs local main, moves the ticket to Done, reconciles the wave plan, and commits and pushes any approved pending changes in the board's secrets repos (the board's `secretsRepo` payload repo + the shared `secrets.sharedRepo`). ONE confirmation gate at the start covers the whole run; there is no second "merge?" prompt. It also finishes a story whose PR is already open (for example one `/giga-workflow:epic-story-complete` opened): the audit runs, the gate shows the open PR, and the script merges it. It is the standard finish `/giga-workflow:epic-next` hands off to. Use when a story is done and reviewed and the user wants it merged without stopping at the PR — "ship and merge", "complete and merge", "commit, PR and merge", "take it to Done", "ship it all the way", or `/giga-workflow:epic-story-ship` directly. Use `/giga-workflow:epic-story-complete` instead when the PR needs a human review before it merges.
 ---
 
 `/giga-workflow:epic-evolution-audit` + `/giga-workflow:epic-story-complete --merge` behind one gate: audit the rest of the epic against what this story shipped, then commit, push, open the PR and merge it on the spot so the story ends **merged on `main` and Done**, with the epic's siblings already reflecting it. Everything after the gate is one call to `/giga-workflow:epic-story-complete`'s `scripts/ship.py`; the session's part is the audit, the gate, the sibling edits and the report.
@@ -42,7 +42,14 @@ The board config's own `secretsRepo` field (path to the domain payload repo, rel
 
 Use when the story is implemented, `/giga-workflow:jira` Phase 6's gate passed, you have reviewed the unstaged diff, and **nobody else needs to review the PR before it merges** — the normal case on a single-developer board where the PR is a record of completion, not a review gate.
 
-Reach for `/giga-workflow:epic-story-complete` instead when the PR should sit open for review, and for `/giga-workflow:epic-merge-pr <N>` alone when the PR is already open. Refuse and stop on everything `/giga-workflow:epic-story-complete` refuses (its preflight's `Refuse:` line), including an open PR — point at `/giga-workflow:epic-merge-pr <N>`.
+Reach for `/giga-workflow:epic-story-complete` instead when the PR should sit open for review. Refuse and stop on everything its preflight refuses (the `Refuse:` line).
+
+**An open PR is resumed, not refused.** That covers a PR `/giga-workflow:epic-story-complete` opened, or a run whose merge stopped.
+- The preflight runs with `--merge`, so it reports `PR: #N OPEN · will merge it (resume)`.
+- The audit still runs.
+- The gate shows the open PR.
+- The script commits any edits made since onto the PR, then merges it.
+- Only a **merged** PR is refused. Point at `/giga-workflow:epic-merge-pr <N>`, which cleans up idempotently.
 
 **Epic-branch and direct boards and skill-only stories** have no PR to merge. There this skill **is** `/giga-workflow:epic-story-complete`, fed by the audit (A0) and the secrets read (S1): the script already takes the story to Done. Add one line to the report saying the merge leg did not apply.
 
@@ -78,7 +85,8 @@ Reach for `/giga-workflow:epic-story-complete` instead when the PR should sit op
 Audit:            <N> siblings of <config.epicKey> audited — <X> stale · <Y> clean · <Z> new-story
                   | skipped (--no-audit) | skipped (epicEvolutionRules: null) | failed — <reason>
 Ticket status:    <current status>  →  In Review  →  Done
-Merge:            <git.mergeMethod> + delete branch, immediately after the PR opens — no second gate
+PR:               will open via gh | #<N> already open → resumed
+Merge:            <git.mergeMethod> + delete branch, immediately after the PR opens (or on the open PR #<N>) — no second gate
 Cleanup:          <KEY> → Done · wave plan reconciled · local <git.mainBranch> synced
 Secrets:          <domain repo> — <N> pending: <paths> → commit + push to <git.mainBranch> | clean | skipped — <reason>
                   <secrets.sharedRepo> — <same>
@@ -88,7 +96,7 @@ The stale siblings and new-story recommendations print under the block's epic-ev
 
 ### Secrets repos
 
-**S1 — read before the gate.** Run Step 1's preflight as `ship.py preflight <board> <KEY> --secrets`. For each secrets repo it resolves the real path (the sibling may be a symlink), fetches, and prints only **paths** — never a diff or a file's contents; they are secrets — or `skipped — <reason>` when the repo is missing, not on `<git.mainBranch>`, or ahead/behind/diverged. The gate's `Secrets:` lines list every pending path, whether or not this story made it; the user strikes a path or a whole repo there.
+**S1 — read before the gate.** Run Step 1's preflight as `ship.py preflight <board> <KEY> --secrets --merge` (`--merge` resumes an open PR, § When to use). For each secrets repo it resolves the real path (the sibling may be a symlink), fetches, and prints only **paths** — never a diff or a file's contents; they are secrets — or `skipped — <reason>` when the repo is missing, not on `<git.mainBranch>`, or ahead/behind/diverged. The gate's `Secrets:` lines list every pending path, whether or not this story made it; the user strikes a path or a whole repo there.
 
 **S2 — commit + push after the merge.** Pass the approved paths as `"secrets": [{"repo": "<path>", "paths": ["…"]}]`. The script commits them by name (never `git add -A`) as `chore: <KEY> commit pending secrets`, pulls fast-forward first, pushes to `<git.mainBranch>`, never force-pushes, and refuses a repo whose GitHub visibility is not `PRIVATE` unless `secrets.requirePrivate` is `false`. A struck path stays uncommitted. A secrets failure prints `NOT pushed — <reason>` and never blocks the rest.
 
@@ -101,4 +109,4 @@ The stale siblings and new-story recommendations print under the block's epic-ev
 `/giga-workflow:epic-story-complete` Step 7 applies. Two additions:
 
 - **The audit fails** (its subagent returns malformed output twice, or discovery errors out) — nothing has been written. Report it on the gate's `Audit:` line as `failed — <reason>`: `yes` ships without sibling edits (Step 2's own scan then runs), `no` stops so the audit can be re-run. With `--yes`, ship and carry the failure into the report.
-- **The merge stops** — the story is committed, pushed, PR open, ticket In Review; the sibling edits sit uncommitted in the plans repo, and the outcome is not written yet. Once the blocker is cleared, re-run the same `ship.py run <handoff>` command: it skips what landed, merges, and writes the outcome, the wave plan and the one plans commit. (Re-running this skill would refuse on the open PR.) Never delete a branch whose PR did not merge.
+- **The merge stops** — the story is committed, pushed, PR open, ticket In Review; the sibling edits sit uncommitted in the plans repo, and the outcome is not written yet. Once the blocker is cleared, re-run the same `ship.py run <handoff>` command, or re-run this skill, which resumes on the open PR. Either way it skips what landed, merges, and writes the outcome, the wave plan and the one plans commit. Never delete a branch whose PR did not merge.

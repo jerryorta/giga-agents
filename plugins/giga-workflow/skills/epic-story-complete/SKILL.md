@@ -63,7 +63,9 @@ Refuse and stop when:
 
 - The branch is `<git.mainBranch>` or some unrelated branch. This skill expects the `/giga-workflow:epic-next` context: a `<git.branchPrefix><key>-<slug>` branch (PR and direct modes) or the `config.epicBranch` (epic-branch mode). Do not auto-checkout.
 - The work spans multiple stories and the diff is mixed — split the changes manually first, then run this skill once per story (each on its own per-story branch).
-- The PR is already open for this branch — this is a finalize-once skill; point at `/giga-workflow:epic-merge-pr <N>`, or let later edits ride a plain `git commit` + `git push` (the open PR updates).
+- The PR is already open for this branch, **without `--merge`**. The review path is finalize-once. Point at `/giga-workflow:epic-story-ship`, which resumes the open PR and merges it, or at `/giga-workflow:epic-merge-pr <N>`. Later edits can also ride a plain `git commit` + `git push`, which updates the open PR.
+  - **With `--merge`**, the preflight resumes an open PR instead of refusing it. The script commits any edits made since onto it, then merges it.
+  - A merged PR is always refused.
 
 ---
 
@@ -81,10 +83,10 @@ Echo both values, and how each was inferred, in the Step 4 gate. Read `.claude/g
 ## Step 1 — Preflight: git, ticket and skills-leg facts in one call
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/ship.py preflight <board> <KEY>
+python3 ${CLAUDE_SKILL_DIR}/scripts/ship.py preflight <board> <KEY> [--merge]
 ```
 
-It changes nothing and prints the board and mode, the branch check, the ticket's status, type, summary and sub-tasks (through the plans script's `board`), any PR already open, the changed files with `+/-`, `<KEY>` commits already made, the skills leg's shape (story worktree, its files, commits not yet on `<skillsRepo.branch>`, unpushed `<KEY>` commits, other commits riding along, a `<KEY>` commit already landed), and a final `Refuse:` line. **A `Refuse:` other than `none` stops the skill** — print the reason and the line it came from. Warn at the gate when the ticket is not In Progress. The diff spanning completely unrelated areas is a judgement call the script cannot make: surface the file list at the gate and let the user decide.
+Pass `--merge` when this run has `--merge`. An open PR then reads `will merge it (resume)` instead of refusing. It changes nothing and prints the board and mode, the branch check, the ticket's status, type, summary and sub-tasks (through the plans script's `board`), any PR already open, the changed files with `+/-`, `<KEY>` commits already made, the skills leg's shape (story worktree, its files, commits not yet on `<skillsRepo.branch>`, unpushed `<KEY>` commits, other commits riding along, a `<KEY>` commit already landed), and a final `Refuse:` line. **A `Refuse:` other than `none` stops the skill** — print the reason and the line it came from. Warn at the gate when the ticket is not In Progress. The diff spanning completely unrelated areas is a judgement call the script cannot make: surface the file list at the gate and let the user decide.
 
 The skills leg makes three shapes: **story-repo only** (this repo has changes, leg not pending), **mixed** (both — the leg lands first, then this repo's mode), and **skill-only** (this repo clean, no `<KEY>` commit, leg pending — the story lands on `<skillsRepo.branch>` and goes to Done with no PR).
 
@@ -266,7 +268,7 @@ It exits 1 with `STOPPED at <stage>: <reason>` and a `State:` line saying what h
 - **commit / refactor commit** — the hook output is in the reason; fix, re-run.
 - **push rejected (PR mode), skills push rejected** — a deeper coordination issue: surface it to the user, do not force anything.
 - **rebase conflict, fast-forward refused, branch protection (direct mode or skills leg)** — `<git.mainBranch>` / `<skillsRepo.branch>` is untouched or the reason names what to do; surface it.
-- **merge** (`DIRTY`, `BLOCKED`, `CLOSED`, never mergeable) — the story is committed, pushed, PR open, ticket In Review; no outcome, wave-plan or cleanup step ran. Report the blocker; once it is cleared, re-run the same `ship.py run` command (re-invoking this skill would refuse on the open PR).
+- **merge** (`DIRTY`, `BLOCKED`, `CLOSED`, never mergeable) — the story is committed, pushed, PR open, ticket In Review; no outcome, wave-plan or cleanup step ran. Report the blocker; once it is cleared, re-run the same `ship.py run` command. Re-invoking this skill with `--merge`, or `/giga-workflow:epic-story-ship`, also resumes on the open PR.
 - **pr** — `gh pr create` failed after the push; surface it, re-run once `gh` works.
 
 Failures after the story landed (a transition, the comment, the outcome, the wave plan, the plans commit, a secrets push, Storybook) never stop the run: they print as `!` lines or as the row's own text. Relay them.

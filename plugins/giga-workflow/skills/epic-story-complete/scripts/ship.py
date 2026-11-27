@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Ship a finished epic story once the session's confirmation gate has passed.
 
-  ship.py preflight <board> <KEY> [--secrets]   print the facts the gate shows; change nothing
-  ship.py run <handoff.json>                    commit, push, PR, Jira, merge, plan files, cleanup
+  ship.py preflight <board> <KEY> [--secrets] [--merge]   print the facts the gate shows; change nothing
+  ship.py run <handoff.json>                              commit, push, PR, Jira, merge, plan files, cleanup
+
+With --merge, an OPEN PR for the branch is resumed (the run merges it) instead of refused.
 
 Every stage checks its own state before acting, so re-running after a stop resumes where the last
 run stopped. Jira goes through the plans script (`transition`, `comment`, `board`), never an MCP.
@@ -150,7 +152,7 @@ class Ctx:
 
 # ---------------------------------------------------------------- preflight
 
-def preflight(board, key, read_secret_repos):
+def preflight(board, key, read_secret_repos, merge=False):
     c = Ctx(board, key)
     out, refuse = [], []
     out.append(f"Board:       {c.board} · {c.mode} · epic {c.epic}")
@@ -174,8 +176,11 @@ def preflight(board, key, read_secret_repos):
         out.append(f"Ticket:      unreadable — {e}")
     if c.mode == "pr":
         pr = c.open_pr()
-        out.append("PR:          " + (f"#{pr['number']} {pr['state']} — {pr['url']}" if pr else "none"))
-        if pr:
+        # A merged PR is never resumed: the run's `git push -u` would recreate its deleted branch.
+        resume = bool(pr) and merge and pr["state"] == "OPEN"
+        out.append("PR:          " + (f"#{pr['number']} {pr['state']} — {pr['url']}"
+                                      + (" · will merge it (resume)" if resume else "") if pr else "none"))
+        if pr and not resume:
             refuse.append(f"PR #{pr['number']} is already {pr['state'].lower()} — "
                           f"use /giga-workflow:epic-merge-pr {pr['number']}")
     status = git("status", "--short", cwd=c.root)[1]
@@ -804,7 +809,7 @@ class Ship:
 def main(argv):
     if len(argv) >= 3 and argv[0] == "preflight":
         try:
-            return preflight(argv[1], argv[2], "--secrets" in argv)
+            return preflight(argv[1], argv[2], "--secrets" in argv, "--merge" in argv)
         except Stop as s:
             print(f"Refuse:      {s.reason}")
             return 1

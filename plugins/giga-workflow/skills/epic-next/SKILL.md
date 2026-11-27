@@ -17,7 +17,7 @@ message; whenever they are shell commands, join them with `&&` or newlines in on
 Explicit batch points are marked ⚡ below.
 
 **Branch model — set by `config.mergeMode`:**
-- **`"pr"` (default / field absent):** every story gets its own `<git.branchPrefix><key>-<slug>` branch cut from `origin/<git.mainBranch>`. After `/giga-workflow:jira` finishes its in-conversation phases, hand off to `/giga-workflow:epic-story-complete` to commit + push + open the PR + transition the ticket to In Review. The next story starts fresh from a freshly-pulled `<git.mainBranch>`. No shared long-lived epic branches.
+- **`"pr"` (default / field absent):** every story gets its own `<git.branchPrefix><key>-<slug>` branch cut from `origin/<git.mainBranch>`. After `/giga-workflow:jira` finishes its in-conversation phases, hand off to `/giga-workflow:epic-story-ship`. It runs the evolution audit, then commits, pushes, opens the PR, merges it and takes the ticket to Done, all behind one gate. The next story starts fresh from a freshly-pulled `<git.mainBranch>`. No shared long-lived epic branches.
 - **`"epic-branch"`** (one shared `config.epicBranch`, no per-story PR) and **`"direct"`** (per-story branch fast-forwarded into `<git.mainBranch>`, no PR): **when `config.mergeMode` is one of these**, read `${CLAUDE_SKILL_DIR}/merge-modes.md` § "Branch model" and follow it.
 
 **Available boards:** one per `.claude/giga/epic.<board>.json`. List them from the files (board name, `epicKey`, `name`), never from memory: boards are repointed at each new epic, so any copied list goes stale.
@@ -216,31 +216,30 @@ Pass these context hints to /giga-workflow:jira so its plan mode is grounded:
 - **UX** — /giga-workflow:jira frames every story with a user-facing surface through the `giga-ux:ux-design` skill before it plans (Phase 2.8) and reviews it in the running app after the build gate (Phase 6.5). Do not ask it to skip either for a story that changes what a user sees.
 - **Subagent budget** — /giga-workflow:jira owns every subagent this story will spawn, under the rules in its own § Subagent budget: the Phase 2.75 drift gate is settled with `git log` before any agent is considered, Phase 5a spawns **one** implementation agent unless the plan clears its ≥2-projects-AND-≥8-files threshold, the Phase 5b review gate is sized to `git diff --stat` and pinned to `sonnet`, and Phase 7 writes the test plan in-conversation with no agent at all. Do not ask /giga-workflow:jira to pre-emptively fan out "to save wall-clock" — an unearned parallel split is the most expensive thing this pipeline can do.
 
-Let /giga-workflow:jira run its phases normally. It will NOT create a PR (Phase 6 is no-PR by design); `/giga-workflow:epic-story-complete` handles that next.
+Let /giga-workflow:jira run its phases normally. It will NOT create a PR (Phase 6 is no-PR by design); `/giga-workflow:epic-story-ship` handles that next.
 
-### 9c — Hand off to /giga-workflow:epic-story-complete
+### 9c — Hand off to /giga-workflow:epic-story-ship
 
-After /giga-workflow:jira finishes and the user has reviewed the diff, invoke `/giga-workflow:epic-story-complete` with the board + ticket key (it can also infer them from conversation context).
+After /giga-workflow:jira finishes and the user has reviewed the diff, invoke `/giga-workflow:epic-story-ship` with the board + ticket key (it can also infer them from conversation context). This is the standard finish: do not hand off to `/giga-workflow:epic-story-complete` alone.
 
-`/giga-workflow:epic-story-complete` will commit the unstaged changes with a cz-conventional-changelog subject (`commit.format`), then, per `config.mergeMode`:
-- **PR mode:** push the branch with `-u origin`, open the PR via `gh pr create` with the test plan in the body, and transition the ticket to **In Review** (`/giga-workflow:epic-merge-pr` merges it and chains `/giga-workflow:post-merge-cleanup` → Done).
-- **Epic-branch mode, direct mode, a skill-only story, or a mixed story:** read `${CLAUDE_SKILL_DIR}/merge-modes.md` § "9c" for each outcome.
+`/giga-workflow:epic-story-ship` runs `/giga-workflow:epic-evolution-audit`, then `/giga-workflow:epic-story-complete --merge`, behind one gate.
+- **What it does:** it commits the unstaged changes with a cz-conventional-changelog subject (`commit.format`), then lands them per `config.mergeMode`.
+- **PR mode:** it pushes the branch, opens the PR with the test plan in the body, merges it (`git.mergeMethod`), verifies `MERGED`, syncs the local `<git.mainBranch>`, moves the ticket to **Done** and reconciles the wave plan.
+- **A PR that is already open** (one `/giga-workflow:epic-story-complete` opened, or a stopped merge) is resumed and merged, not refused.
+- **Epic-branch mode, direct mode, a skill-only story, or a mixed story:** read `${CLAUDE_SKILL_DIR}/merge-modes.md` § "9c" for each outcome. `/giga-workflow:epic-story-ship` is `/giga-workflow:epic-story-complete` plus the audit there.
 
 ### 9d — Stop
 
-Stop here. The user reviews the PR — on github.com or via `gh pr view` — and then runs
-`/giga-workflow:epic-merge-pr <N>`, which merges it (`git.mergeMethod`), verifies it reached `MERGED`, repairs a stale local
-`<git.mainBranch>`, and chains `/giga-workflow:post-merge-cleanup` → Done. **Point them at `/giga-workflow:epic-merge-pr`, not at
-`/giga-workflow:post-merge-cleanup`, whichever way they reviewed:** it is idempotent, so a PR they already merged
-in the GitHub UI reads as `MERGED` and it skips straight to cleanup.
+Stop here. In PR mode the story is merged on `<git.mainBranch>` and Done, so there is nothing to review or merge.
+
+If the merge stopped (the script's `STOPPED at merge`), the PR stays open and the ticket In Review. Clear the blocker, then re-run `/giga-workflow:epic-story-ship`; it resumes on the open PR.
 
 Do **not** pick up another story in this conversation — a second story starts from this one's
 accumulated context and pays for it on every turn. Offer the next one as a fresh `/giga-workflow:epic-next <board>`
 instead:
 
 ```
-<KEY> shipped — PR #<N>: <PR URL>
-Merge it with /giga-workflow:epic-merge-pr <N> (fine to run after merging on github.com too).
+<KEY> shipped — PR #<N> merged on <git.mainBranch> (<merge-sha>) + Done: <PR URL>
 Next on the board: <next-KEY> — <next-summary>
 Run /giga-workflow:epic-next <board> in a new session (or another clone) to start it.
 ```
@@ -256,10 +255,10 @@ Run /giga-workflow:epic-next <board> in a new session (or another clone) to star
 
 **Skill-only story** (any mode): it reached Done inside `/giga-workflow:epic-story-complete`, with no PR. Print the direct-mode block with the first line `<KEY> landed on <skills branch> — <repo name> <skills-sha>`, taken from that skill's `Skills:` report line; the notification reads `'<KEY> · single story complete — landed on <skills branch> + Done'`.
 
-Print `<done> of <total> stories complete` with the shipped line, recomputed fresh as in Step 7 (epic-branch and direct modes: after the ticket reaches Done; PR mode: the story is counted once `/giga-workflow:epic-merge-pr` moves it to Done).
+Print `<done> of <total> stories complete` with the shipped line, recomputed fresh as in Step 7, after the ticket reaches Done (in PR mode, `/giga-workflow:epic-story-ship`'s merge moves it there).
 
 Getting `next-KEY` costs nothing extra — it is already in the Step 6 board results.
 
-> **Desktop notification** (skip when `notify` is absent). `/giga-workflow:epic-next` is always interactive, so this path is safe to ping. The delegated `/giga-workflow:epic-story-complete` (Step 9c) already queued a completion line with `<notify>` from its ship script; overwrite it here so the global Stop hook fires one persistent ping at turn end: `<notify> '<KEY> · single story complete — PR #<N> ready for review'` (direct mode: `'<KEY> · single story complete — merged to <git.mainBranch> + Done'`). Use the real KEY/PR values. **Body format is `<KEY> · <task>` — lead with the Jira key (it already encodes the board, so do NOT add the board name). Do NOT include the repo name or path either; the Stop hook auto-stamps those as the notification title + subtitle from the session's cwd.** One ping only (same session, file consumed once). Ignore write failures.
+> **Desktop notification** (skip when `notify` is absent). `/giga-workflow:epic-next` is always interactive, so this path is safe to ping. The delegated `/giga-workflow:epic-story-ship` (Step 9c) already queued a completion line with `<notify>` from its ship script; overwrite it here so the global Stop hook fires one persistent ping at turn end: `<notify> '<KEY> · single story complete — PR #<N> merged + Done'` (direct mode: `'<KEY> · single story complete — merged to <git.mainBranch> + Done'`; a stopped merge: `'<KEY> · merge stopped — PR #<N> open, re-run /giga-workflow:epic-story-ship'`). Use the real KEY/PR values. **Body format is `<KEY> · <task>` — lead with the Jira key (it already encodes the board, so do NOT add the board name). Do NOT include the repo name or path either; the Stop hook auto-stamps those as the notification title + subtitle from the session's cwd.** One ping only (same session, file consumed once). Ignore write failures.
 >
 > **Canonical notification behavior** (per-repo handoff file queued by `<notify>`, keyed by the session's git toplevel so sessions in sibling clones never take each other's message; `<KEY> · <task>` body, `CLAUDE · <status>` title + `~`-repo-path subtitle auto-stamped by the global Stop hook in `~/.claude/settings.json`) is shared across `/giga-workflow:epic-story-complete`, `/giga-workflow:epic-next`, and `/notify`, and documented in the notify memory. If you change the format, update all of them together.
