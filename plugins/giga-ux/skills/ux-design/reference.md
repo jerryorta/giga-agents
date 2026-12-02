@@ -106,7 +106,7 @@ Every word a user reads or hears is interface. The list below covers common kind
 - **Errors and validation:** next to the problem, say what happened in plain words and how to fix it, keep the user's input, and never blame or show a bare code.
 - **Destructive confirmations:** name the object and the consequence; the button repeats the verb ("Delete course"), not "Yes".
 - **Notifications and email:** say what changed and for whom; one action.
-- **Accessible names:** an icon-only control has one, and a visible label appears inside the control's accessible name (WCAG 2.5.3, *Label in Name*).
+- **Accessible names:** an icon-only control has one, and a visible label appears inside the control's accessible name (WCAG 2.5.3, *Label in Name*). Read a name as the browser computes it: Chrome's accessibility snapshot, or the control cloned with its `aria-hidden` parts removed. Never read it from raw `textContent` or from a tree that keeps hidden text, where an icon font's ligature (`settings Settings`) shows up although no screen reader announces it. Before reporting a name as wrong, show the same instrument reporting the defect on a control that really has it.
 - **Rendered, not drafted:** check truncation and wrapping at phone width, text over images, and every state, in the running app.
 
 **Voice versus tone.** A brand's voice stays fixed; its tone shifts with the moment (an error is calmer than a welcome). The voice guide places the brand on the four tone dimensions (funny ↔ serious, formal ↔ casual, respectful ↔ irreverent, enthusiastic ↔ matter-of-fact) and gives do / don't pairs. A brand word fails as a signpost (see Labels above) even when it fits the voice.
