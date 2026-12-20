@@ -20,12 +20,14 @@ Flow: run the approved `before` bracket, check profiles and auth, act in one per
   "testAnchorPath": <string>,              // repo path to the seed test-anchors file (for reference in reports)
   "bracketMode": "skill" | "npm",          // BRANCH 1
   "e2eHook": <string|null>,                // BRANCH 3
-  "personas": [ { "displayName", "email", "seedAnchorKey": <"users.x"|null>, "authModel", "role" } ],
+  "personas": [ { "displayName", "email", "url"?, "seedAnchorKey": <"users.x"|null>, "authModel", "role" } ],
   "scenarioCatalogMemory": <slug>,
   "scenarioDir": <dir>,
   "browserProfilesMemory": <slug>
 }
 ```
+
+A persona with a `url` signs in at its own address in one browser, not in its own Chrome profile: § Personas with a `url`.
 
 Three config-driven BRANCHES are the ONLY app-specific control flow here:
 
@@ -53,11 +55,11 @@ If the inputs say `before bracket: run`, run the token now per BRANCH 1: sequent
 
 Run in order; stop and return `BLOCKED` on first failure.
 
-1. **Required profiles connected**: call `mcp__claude-in-chrome__tabs_context_mcp`. The set of profiles the scenario needs is its actor + verifier(s); the persona ↔ canonical-profile-name mapping is in `config.crossActor.browserProfilesMemory`. If a required profile is missing, return `BLOCKED` naming the byte-exact canonical name of the Chrome window the user must connect. Do NOT proceed with a missing verifier — silent failure is the worst outcome.
+1. **Required profiles connected** (personas with a `url` need only one browser: the one in use for this session, whatever profile it is): call `mcp__claude-in-chrome__tabs_context_mcp`. The set of profiles the scenario needs is its actor + verifier(s); the persona ↔ canonical-profile-name mapping is in `config.crossActor.browserProfilesMemory`. If a required profile is missing, return `BLOCKED` naming the byte-exact canonical name of the Chrome window the user must connect. Do NOT proceed with a missing verifier — silent failure is the worst outcome.
 2. **Establish / verify each required persona's session — BRANCH 2 (per persona `authModel`):**
    - `"google-oauth-pre-authed"` / `"pre-authed"` — only *check* the profile is connected and signed in as the persona's `email`. NEVER enter a Google email/password or click through the OAuth consent screen. If connected but signed out (cold-auth), return `BLOCKED` asking the user to sign that profile in via Google, citing the cold-auth notes in `config.crossActor.browserProfilesMemory`.
    - `"access-code-gate"` — the persona may hit a beta access-code gate on first cold load this session. You MAY prefill the persona's `email`; the **user** enters the access code + password, so return `BLOCKED` stating that. After first sign-in, cookies persist and later runs are auto-authed.
-   - `"email-password"` — no access-code gate. You MAY drive the login: prefill `email` and password (per the cold-auth notes in `config.crossActor.browserProfilesMemory`). After first sign-in, cookies persist.
+   - `"email-password"` — no access-code gate. You MAY drive the login: prefill `email` and password (where `config.crossActor.firebaseEnvNote` says the password is, else per the cold-auth notes in `config.crossActor.browserProfilesMemory`). After first sign-in, cookies persist.
    - `"workspace-sso"` — sign in via the workspace SSO path documented in `config.crossActor.browserProfilesMemory`. If the documented path requires a human step, return `BLOCKED` with it.
    - If the scenario is marked BLOCKED on a missing/unavailable persona, return `BLOCKED` with the blocker and unblocking criteria from the scenario.
 
@@ -97,6 +99,16 @@ Wherever a phase below says "switch to the actor / verifier profile", it means T
 ⚠️ A deviceId map goes stale when the Claude in Chrome extension is reinstalled — every id is re-minted. Step 3 is what turns that from a silent wrong-persona run into a clean stop. Re-derivation instructions live in the board's `browserProfilesMemory`; the cheapest route is **launch-diff** — snapshot the connected list, launch one profile, re-list, and the id that appeared belongs to it.
 
 ⚠️ **A window reporting `Browser N` is not "unnamed" and needs no user action.** A freshly-launched connection reports its real extension name while older ones degrade to `Browser N`, so absence of a name says nothing. Never gate a run on it.
+
+### Personas with a `url`
+
+A browser keeps one sign-in per address, so personas that each have their own `url` (`http://localhost:<port>`, `http://teacher.localhost:<port>`) are signed in side by side in one browser. For them, "switch to the profile" in every phase means:
+
+1. Go to the persona's own tab. The first time, open it with `mcp__claude-in-chrome__tabs_create_mcp` and navigate to its `url`. Never `select_browser` or `switch_browser`, and never load one persona's address in another's tab.
+2. Run the identity check of step 3 above in that tab. The persona's `url` takes the place of the `healthCheckUrl` origin.
+3. A signed-out address is normal, not a failure. With `authModel: "email-password"`, sign in as the persona (Phase 0, step 2), after signing out anyone else, then check again. With any other `authModel`, return `BLOCKED`.
+
+The tabs share a window, so a resize changes every persona's viewport.
 
 ## Phase 2 — Mobile prep (skip if no mobile flag)
 

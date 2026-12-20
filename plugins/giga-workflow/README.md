@@ -32,7 +32,7 @@ The epic path comes first, in the order an epic runs. **Started by** says whethe
 | [`/giga-workflow:epic-review`](skills/epic-review/SKILL.md) | review a finished epic against the whole app and send its ideas to the Idea Board | you, after the epic closes |
 | [`/giga-workflow:epic-config`](skills/epic-config/SKILL.md) | show or edit a board, or repoint it at the domain's next epic by hand | you |
 | [`/giga-workflow:epic-loop`](skills/epic-loop/SKILL.md) | work a board until it is empty, unattended, one agent per story | you |
-| [`/giga-workflow:epic-cross-actor-test`](skills/epic-cross-actor-test/SKILL.md) | check a change across two signed-in personas in two browser profiles | you, at a loop's cross-actor pause or during any story |
+| [`/giga-workflow:epic-cross-actor-test`](skills/epic-cross-actor-test/SKILL.md) | check a change across two signed-in personas, each in its own browser profile or at its own address | you, at a loop's cross-actor pause or during any story |
 | [`/giga-workflow:create-jira`](skills/create-jira/SKILL.md) | file one finding from an app review as a ticket under an epic | you, once per finding |
 | [`/giga-workflow:dev-server`](skills/dev-server/SKILL.md) | start and watch a dev server or Storybook | `/giga-workflow:jira`'s UX review, when `ux.devServerSkill` names it; Claude, whenever a task runs the app |
 | [`/giga-workflow:clean-exit`](skills/clean-exit/SKILL.md) | stop what this session and checkout left running, before `/exit` | you |

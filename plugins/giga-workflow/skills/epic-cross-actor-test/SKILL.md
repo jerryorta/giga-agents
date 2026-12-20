@@ -40,7 +40,7 @@ Everything app-specific lives in `config.crossActor` on `epic.<board>.json`. The
 "crossActor": {
   "devServer": { "serveCommand", "port", "logFile", "healthCheckUrl" },
   "firebaseEnvNote": <string|null>,        // shown in Phase 0 (which Firebase target the dev server serves)
-  "personas": [ { "displayName", "email", ... } ],
+  "personas": [ { "displayName", "email", "url"?, ... } ],   // url: the persona's own address in one shared browser
   "scenarioDir": <dir>,                    // beside the memory directory, one scenario per file with `title:` / `status:` / `actors:` frontmatter
   "browserProfilesMemory": <slug>          // memory slug holding persona ↔ Chrome-profile detail, deviceIds, auth notes
 }
@@ -73,7 +73,7 @@ Strip the board token from `$ARGUMENTS`; the remainder is the scenario string + 
      Set `persistent: true` so the monitor lives for the whole scenario (and any fix-in-place re-runs that follow). If the user is running their own dev server with stdout in their terminal (no log file), ask them to redirect or — preferred — kill it and let Claude re-launch via `<config.crossActor.devServer.serveCommand> > <config.crossActor.devServer.logFile> 2>&1 &` so the monitor has a readable file. Without the monitor, a TS error in a freshly-added file looks identical to "watch service didn't subscribe" in the verifier UI. (This is the `giga-workflow:dev-server` skill's log-redirect and compile-error-monitor contract.)
    - If the dev-server log already shows `✘` / `ERROR TS####` entries before you dispatch, surface them and STOP — fix the compile error first, do not enter Phase 1.
 
-Profiles connected and per-persona auth are checked by the agent (`drive.md`); a problem there comes back as `BLOCKED`.
+Profiles connected and per-persona auth are checked by the agent (`drive.md`); a problem there comes back as `BLOCKED`. Personas with a `url` need one connected browser and no profile each.
 
 ## Phase 1 — Resolve scenario
 

@@ -13,7 +13,7 @@ Repo-specific values come from `.claude/giga/config.json` at the repository root
 
 | Field | Used for | When absent |
 | --- | --- | --- |
-| `devServers` | the per-app launch `command`, `port`, `logFile` and `kind` (`app` or `storybook`); the entry with `kind: "storybook"` is Storybook | ask the user for the launch command, port and log file |
+| `devServers` | the per-app launch `command`, `port`, `logFile` and `kind` (`app` or `storybook`), and an optional `note` on when to use the entry, read before launching; the entry with `kind: "storybook"` is Storybook | ask the user for the launch command, port and log file |
 | `devServerPrelude` | shell lines run before every launch (for example selecting the right runtime version) | run the launch command as is |
 | `storybook.ports` | every port a Storybook for this repo may hold, including the extra ones | only the `kind: "storybook"` entry's port is checked |
 

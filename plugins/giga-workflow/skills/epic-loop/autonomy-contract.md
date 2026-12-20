@@ -361,7 +361,9 @@ browser once, before the first spawn, and every story agent drives that same con
   with `blocker: "browser not connected"` and leave the work in place. The run's single connection
   is the board's `loop.browserProfile` when one is set. If the connected profile is not the one the
   board names, or a check needs an account that profile is not signed in as, return `NEEDS_HUMAN`
-  (or record it in the `browser` report) and never type a password.
+  (or record it in the `browser` report) and never type a password. One exception: a board persona with
+  a `url` and `authModel: "email-password"` is a test person of a local environment, whose password the
+  board names. Sign in as that persona, at its own `url` only.
 - **Drive the UI only, never app code.** Act through rendered controls, as a user would. Never call
   application code from the page: no component or store methods (`ng.getComponent`, devtools hooks,
   `window` globals), no loops over an object's functions. Against live data such a call can run a
