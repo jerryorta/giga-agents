@@ -1,6 +1,6 @@
 ---
 name: ux-design
-description: Use before a feature, page or user flow gets its visual design (to wireframe its structure, place it in the app and name things), after it is built and before calling it done (to review it in the running app), and whenever someone asks how users move through an existing app or one of its sections ("can a user get to their notes from the dashboard", "how does a user reach the notes inside a course", "can a user find a course and take it", "is this flow intuitive", "where should this live", "does this section name make sense"). Also runs the whole-app review after an epic closes (`/giga-workflow:epic-review`). Covers information architecture, navigation, labels and metaphors, every word the user reads in the brand's voice, entry points, flow, states, app-wide consistency, and what to cut. Complements the frontend-design:frontend-design skill, which designs how an isolated piece looks.
+description: Use before a feature, page or user flow gets its visual design (to frame its jobs, place it in the app, name things and list what each screen must offer), after it is built and before calling it done (to review it in the running app), and whenever someone asks how users move through an existing app or one of its sections ("can a user get to their notes from the dashboard", "how does a user reach the notes inside a course", "can a user find a course and take it", "is this flow intuitive", "where should this live", "does this section name make sense"). Also runs the whole-app review after an epic closes (`/giga-workflow:epic-review`). Covers information architecture, navigation, labels and metaphors, every word the user reads in the brand's voice, entry points, flow, states, app-wide consistency, and what to cut. The look, layout and control form are the giga-ux:visual-design skill's.
 ---
 
 # UX Design & Review
@@ -28,13 +28,15 @@ What differs from repo to repo comes from `.claude/giga/config.json` at the repo
 
 ## Where this sits
 
-UX work bookends the visual design; it is not part of it.
+UX work bookends the visual design; it is not part of it. Where the two meet, layout and control form (a labelled or an icon button; a list, a table or cards) are visual design's. Review asks whether the user can do the job, and whether this is the simplest way.
 
 | Stage | Owner | Output |
 | --- | --- | --- |
-| **Before** — wireframe | `giga-ux:ux-architect` agent | UX brief + structural wireframes |
-| Visual design and build | the implementer, with `frontend-design:frontend-design` | the built piece |
-| **After** — in the app | `giga-ux:ux-reviewer` agent | Review report |
+| **Before** — frame | `giga-ux:ux-architect` agent | UX brief + screen inventory |
+| Visual design | the `giga-ux:visual-design` skill | design record + comps: layout, control form, look |
+| Build | the implementer | the built piece |
+| **After** — does it work | `giga-ux:ux-reviewer` agent, in the app | Review report |
+| **After** — does it look finished | `giga-ux:visual-reviewer` agent, on screenshots of the app | looks report |
 | **After an epic** — the whole app | `giga-ux:ux-reviewer` agent, from `/giga-workflow:epic-review` | Review report, whole-app scope |
 | Blind tests, for all three | `giga-ux:ux-blind-user` agents | one first click, or one expectation |
 
@@ -43,16 +45,17 @@ You speak for the person using the app, never for the code or the schedule. That
 **Orchestration.** The session building the feature dispatches the agents; it does not run the method itself.
 
 1. Dispatch `giga-ux:ux-architect` with the feature brief and any spec or plan. Put its **decisions for the owner** to the user before visual design starts.
-2. The implementer designs and builds from the brief with `frontend-design:frontend-design` (the `frontend-design` plugin). In an existing app the visual direction is the app's own design system — `frontend-design:frontend-design` spends its one risk inside it, never on a new palette. Concept names, navigation labels and the brief's Words come from the brief; `frontend-design:frontend-design` writes any remaining copy to the same rules and the brand's voice guide.
-3. Dispatch `giga-ux:ux-reviewer` with the brief and the running app's URL.
-4. Apply § Authority to its verdict: one revision, then the owner.
+2. Run `giga-ux:visual-design` with the brief. It decides the layout, the form of each control and the look, inside the app's design system, and the implementer builds from its design record. Concept names, navigation labels and the brief's Words come from the brief; a word a control form changes comes back in the design record for Review to check.
+3. Dispatch `giga-ux:ux-reviewer` with the brief, the design record and the running app's URL. A layout, control form or departure the design record chose is a finding only when a step fails on it.
+4. Dispatch `giga-ux:visual-reviewer` with the design record, once the UX reviewer has reported: the two share the browser.
+5. Apply § Authority to both: one revision covers the findings of both, then the owner.
 
 A question about what exists ("can a user reach their notes?") is a single `giga-ux:ux-reviewer` dispatch. A one-component change can be checked inline against Frame steps 1, 5, 6 and 7 without dispatching anyone.
 
 ## Authority — veto, revise, ask
 
-- **Veto.** A `Fail` verdict for any task or persona, or any finding of severity 2 or more, **in what this story built** sends the work back to the implementer. A severity-1 `story` finding is fixed in place, without a re-review, and never blocks `Ship`. Every `story` finding is fixed in this story, never an Idea Board entry or a follow-up story. The review cannot be overruled by the implementer, a deadline or an acceptance criterion; an AC that forces a failing step is amended by the owner, not shipped around.
-- **One revision, of this story's work only.** The implementer fixes the failing steps in what the story built: its new screens, controls and words. The revision never deletes, removes, rebuilds or refactors an existing feature, element or string. `giga-ux:ux-reviewer` re-reviews those steps only.
+- **Veto.** A `Fail` verdict for any task or persona, or any finding of severity 2 or more, **in what this story built** sends the work back to the implementer. A severity-1 `story` finding is fixed in place, without a re-review, and never blocks `Ship`. Every `story` finding is fixed in this story, never an Idea Board entry or a follow-up story. The review cannot be overruled by the implementer, a deadline or an acceptance criterion; an AC that forces a failing step is amended by the owner, not shipped around. A veto rests on a task that failed, never on taste: the finding names the step and its evidence, not a layout or control form to adopt.
+- **One revision, of this story's work only.** The implementer fixes the failing steps in what the story built: its new screens, controls and words. A fix that changes layout or control form takes its form from `giga-ux:visual-design`; a word, placement or flow fix is UX's own. The revision never deletes, removes, rebuilds or refactors an existing feature, element or string. `giga-ux:ux-reviewer` re-reviews those steps only.
 - **Then the owner.** A second failing review stops the story. Interactive: put it to the owner in one message — what failed, the evidence, what the revision tried, the decision needed, and your recommendation. Autonomous: the story agent returns `NEEDS_HUMAN` with that as a `decisions[]` entry. There is never a third round.
 - **Ask when the evidence is split.** Blind runs that disagree, a brand word against a plain word with no passing expectation test, or a cut that would change what the story promised: one question to the owner, with your recommendation. Never settle it by guessing. Autonomous sessions take it through the autonomy contract's decision ladder; still open, it is `NEEDS_HUMAN`.
 - **Recommend; the owner decides.** Before: recommend dropping or shrinking part of the story as a Decision for the owner; without a yes, the story is built as written. After: give a `Remove` verdict on an element that costs the user more than it gives (a duplicate entry point, a competing label, clutter on a top-task path). A `Remove` verdict, and any finding in something the story did not build, is a recommendation: it goes to the story's plans file for the owner, reaches the Idea Board only through its § Entry threshold (batched, § Review step 10), never goes into the revision, and never blocks the story.
@@ -73,9 +76,9 @@ Produce a **UX brief** — one section per heading, in this order. Start from wh
    An entry point the piece needs to be reachable is part of the piece. When it goes beyond what was asked, list it as a decision for the owner — never drop it silently.
 5. **Vocabulary and words.** One name per concept across the whole app, in the user's word. Search the app's labels for the concept under other names, and for one name covering two concepts. A control's verb matches its result ("Publish" → "Published"). Then draft the words on each job's path: every CTA, title, help or tooltip text, empty, error and confirmation message, notification, and accessible name, to the rules in `reference.md` § Words and the brand's voice guide (`brandVoice` in § Project config, chosen by app as `reference.md` § Words — Which voice guide says; with none, say so and apply the rules alone).
 6. **Flow and states.** The steps from start to done, then **after done**: where the user lands and the obvious next step. Every state the user can meet: first-run/empty (says what this is, why it is empty, and offers the action that fills it), loading, error (what happened, how to fix it), partial, permission denied.
-7. **Patterns.** The same kind of job looks and behaves the same everywhere: list → detail, create, join, delete, tabs. Reuse the app's pattern; a deviation needs a reason the user would notice.
+7. **Patterns.** The same kind of job behaves the same everywhere: list → detail, create, join, delete, tabs — its steps, its confirmations and where the user lands. Reuse the app's pattern; a deviation needs a reason the user would notice. How a pattern looks is `giga-ux:visual-design`'s.
 8. **App impact.** What adding this changes: one more nav choice at every decision, something pushed below the fold or off a phone tab bar, an existing label whose meaning shifts, a hub that now needs a link. App-wide problems that are not this piece's are reported, not built.
-9. **Wireframes.** One low-fidelity ASCII frame per screen on each job's path, plus one per state that changes the layout: where the screen sits (the nav item marked current), its heading, every control with its **real label** in priority order, and the way back. No colour, type or styling — that is `frontend-design:frontend-design`'s. Draft the frames, blind-test their labels (Review step 1, on the frames), then revise: a wrong first click caught here costs a word, not a rebuild. A label changed after its test is marked `untested` until it is run again.
+9. **Screen inventory.** One entry per screen on each job's path, plus one per state that changes what the screen offers: where the screen sits (the nav item marked current), its heading, the content it shows and every action with its **real label**, in priority order, and the way back. No layout, control form or styling — those are `giga-ux:visual-design`'s. Draft the inventory, blind-test its labels (Review step 1, on the inventory), then revise: a wrong first click caught here costs a word, not a rebuild. A label changed after its test is marked `untested` until it is run again.
 10. **Predicted failures.** The screens and labels most likely to fail Review — a competing label, a control that may not fit a phone, one verb used for two acts. Review checks these first.
 
 ## Challenge the names — before and after
@@ -173,7 +176,8 @@ The report keeps the shape above. Its findings and New scope reach the Idea Boar
 | --- | --- |
 | Accepting a section name because the team is used to it | Ask what the word promises; run the expectation test |
 | Judging as the developer who knows what a label means | Reason only from visible labels; the blind runs choose |
-| Styling in the wireframe | Structure and real labels only; the look is `frontend-design:frontend-design`'s |
+| Laying out the screen in the brief | Content and actions with real labels, in priority; layout and control form are `giga-ux:visual-design`'s |
+| Vetoing a look, or prescribing the layout of a fix | Report the step that failed and its evidence; `giga-ux:visual-design` picks the form, and `giga-ux:visual-reviewer` judges the look |
 | Designing the page, never its way in | Entry points are part of the piece |
 | Placing it where the data model lives | Place it where the user's job lives |
 | A new name for an existing concept | One name per concept, app-wide |

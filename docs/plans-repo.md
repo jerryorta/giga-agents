@@ -30,6 +30,7 @@ Some skills cite the guide by section number: §2 is the hybrid read (content fr
     ABC-100.md                          the epic
     ABC-124.md                          a story under it
     assets/ABC-124/01-empty-state.png   a screenshot for ABC-124
+    assets/ABC-125/design/pick.html     the layouts drawn for ABC-125, with their images
 ```
 
 - **One file per ticket:** `<board>/<KEY>.md`, where the board is the lowercased key prefix. `ABC-124` lives at `abc/ABC-124.md`. Some skills open this path directly instead of asking the script.
@@ -212,6 +213,7 @@ These are optional. The owner sets them by hand. `/giga-workflow:epic-plan` may 
 | `model:` | `/giga-workflow:epic-loop` | `sonnet`, `opus` or `haiku` for the story's agent; beats `--model` and `loop.storyModel` |
 | `crossActor:` | `/giga-workflow:epic-loop` | `false`, `true`, or a scenario string; on a board with `hybridMode: "conditional"` it decides whether the story needs a cross-actor test, and the triage agent reports it instead of judging |
 | `blocked_by:` | `/giga-workflow:epic-next`, `/giga-workflow:epic-loop` | `[<KEY>, …]` on the epic when the whole epic waits, or on a story when only it waits; the work waits until each key is Done |
+| `designPick:` | `/giga-workflow:jira`, `/giga-workflow:epic-loop` | the owner's pick of a page's layout, in the owner's words with its date. `/giga-workflow:jira` writes it from the owner's answer and nothing else does; while it is absent, a story that adds or redesigns a page stops for the pick, in an app that sets `ownerPicksLayout` |
 | `loop:` | `/giga-workflow:epic-loop` | `manual`: the run stops before this story, and the owner runs it by hand |
 
 ### Body headings
@@ -225,6 +227,8 @@ The rest of the body is free Markdown. These are the headings the skills find by
 | `### Wave 0 — Blocked by <KEY> (redirect)` | epic, first wave | `/giga-workflow:epic-plan` | `/giga-workflow:epic-plan`, which keeps it verbatim |
 | `## Shipped` | epic | `/giga-workflow:post-merge-cleanup`; `/giga-workflow:epic-story-complete` on an epic-branch board | `/giga-workflow:epic-review`; `/giga-workflow:post-merge-cleanup` checks it before appending, so a line lands once |
 | `## UX decisions for the owner` | story, and one list on the epic | `/giga-workflow:jira` in an unattended run | the owner |
+| `## UX brief` · `## Design options` | story that adds or redesigns a page | `/giga-workflow:jira`, before the layout is chosen | `/giga-workflow:jira`, when it records the choice, or resumes after the owner's pick |
+| `## Design record` | story that changes how something looks | `/giga-workflow:jira` | its plan, its build and its looks review |
 | `## Epic review — <YYYY-MM-DD>` | epic | `/giga-workflow:epic-review` | `/giga-workflow:epic-review` on a re-run; `/giga-workflow:epic-plan` before the next epic |
 | `## Refactor (in place)` | story | `/giga-workflow:jira` | `/giga-workflow:epic-story-complete`, which commits the listed files first |
 | `## Ideas for the Idea Board` | story | `/giga-workflow:jira` and a `/giga-workflow:epic-loop` story agent, for an idea that meets the entry threshold but cannot be written to the board (no `ideas.board`, or no `ArtifactData` in that context); a note that fails the threshold never goes here | `/giga-workflow:epic-review`, which posts them |

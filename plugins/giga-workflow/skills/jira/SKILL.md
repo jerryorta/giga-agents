@@ -5,13 +5,14 @@ description: "Work on a Jira ticket: read ticket details, create a feature branc
 
 ## Project config
 
-Repo-specific values come from `.claude/giga/config.json` at the repository root, under `workflow` (plus the top-level `ideas` and `ux` keys every plugin shares). Read it once at the start. A missing file or field takes the fallback below, never a guess.
+Repo-specific values come from `.claude/giga/config.json` at the repository root, under `workflow` (plus the top-level `ideas`, `ux` and `visualDesign` keys every plugin shares). Read it once at the start. A missing file or field takes the fallback below, never a guess.
 
 | Field | Used for | When absent |
 | --- | --- | --- |
 | `plans.repo` | the plans repo that holds ticket content and board navigation | stop and say the repo has no `plans.repo` in `.claude/giga/config.json` |
 | `plans.script` | the script behind `ensure` and `board` (Phases 1, 2.75) | stop and say the repo has no `plans.script` in `.claude/giga/config.json` |
 | `plans.guide` | the plans guide, canonical for those commands | skip reading it |
+| `plans.autoPush` | whether the plans repo pushes itself, for the commit before an owner's pick (Phase 2.9) | push right after the commit |
 | `jira.cloudId` | the Jira cloud id for every MCP call (Phase 1) | resolve it with `<jira.mcpPrefix>getAccessibleAtlassianResources` |
 | `jira.mcpPrefix` | the tracker MCP tool-name prefix | stop and say the repo has no `jira.mcpPrefix` in `.claude/giga/config.json` |
 | `git.mainBranch` | the base branch the story is not switched to | `main` |
@@ -34,6 +35,8 @@ Repo-specific values come from `.claude/giga/config.json` at the repository root
 | `ideas.board` (top level) | where qualifying ideas are written | a qualifying idea goes in the story's plan file under `## Ideas for the Idea Board` and in the report for the owner |
 | `ux.brandVoice.guides` (top level) | the voice guide handed to the UX agents | pass "none yet" |
 | `ux.devServerSkill` (top level) | the skill that owns the dev-server launch command and port per app | read `devServers`; if neither exists, ask the user for the serve command and port |
+| `visualDesign.systems` (top level) | the design system each app is designed in; `giga-ux:visual-design` reads it (Phases 2.9, 6.6). An entry with `ownerPicksLayout: true` stops the story for the owner's pick of a new page's layout | that skill's own fallbacks; the phases still run, and nothing stops for a pick |
+| `visualDesign.excludeApps` (top level) | the apps Phases 2.9 and 6.6 skip | no app is left out |
 | `devServers` | the per-app serve command and port for the test plan | as `ux.devServerSkill` above |
 
 ---
@@ -289,11 +292,23 @@ When invoked from an `/giga-workflow:epic-loop` story agent (i.e. no human is si
 
 ## Phase 2.8: UX Frame (`giga-ux:ux-design` — Before)
 
-A story that changes what a user sees gets its structure — placement in the app, entry points, labels, flow, states — framed before it is planned, so the plan builds the piece **in the app**, not in isolation. The method is the `giga-ux:ux-design` skill's Before stage. Phases 2.8 and 6.5 run only when the `giga-ux:ux-design` skill is available in the session; without it, say so and skip both.
+A story that changes what a user sees gets its structure — placement in the app, entry points, labels, flow, states — framed before it is planned, so the plan builds the piece **in the app**, not in isolation. The method is the `giga-ux:ux-design` skill's Before stage. Phases 2.8 and 6.5 run only when the `giga-ux:ux-design` skill is available in the session, and Phases 2.9 and 6.6 only when `giga-ux:visual-design` is; without one, say so and skip its phases.
 
 **Skip** when the story has no user-facing surface: backend-only, docs-only, a pure rename or refactor with no UI change, emit-only telemetry. Say which and move on.
 
+**Already framed.** When the plan file holds a `## UX brief`, saved while its layout waited for the owner, take it as the brief and go to Phase 2.9.
+
 **When the story has a user-facing surface, so Phase 2.8 is not skipped:** read `${CLAUDE_SKILL_DIR}/ux-frame.md` and follow it.
+
+---
+
+## Phase 2.9: Visual Design (`giga-ux:visual-design`)
+
+A story that changes how something looks gets its layout, control forms and components decided before it is planned. A new or fully redesigned page is designed two or three ways, and one layout is chosen before anything is planned. Where the app's design system sets `ownerPicksLayout`, **the owner picks** and the story waits; anywhere else the design step chooses, records it, and the story goes on.
+
+**Skip** when the app is in `visualDesign.excludeApps`, when Phase 2.8 was skipped, or when the story changes words or behavior and nothing visible moves, appears or changes form. Say which and move on.
+
+**When it is not skipped:** read `${CLAUDE_SKILL_DIR}/design-record.md` and follow it.
 
 ---
 
@@ -313,7 +328,7 @@ A story that changes what a user sees gets its structure — placement in the ap
 
 2b. **Read the code in context, and plan its refactor — in place.** For every file the ticket will touch, read it and note where it falls short of the current standard (`docs.constraints`, the library's `AGENTS.md`, `<checks.antiPatterns> <file>`). Bringing those files into the standard is part of the story, done in this story by the implementation agent that owns each file, as the first step of its slice (Phase 5r) — not an optional extra, not something to route around, and NEVER a follow-up story or PR (§ Refactor When Touched — no exceptions, repo-wide). A file discovered below standard later in the story — while building or verifying — joins the story the same way, before the feature is tested. The plan assigns every file — refactor-only or feature — to exactly one slice, and lists each slice's refactor files with the standard each is brought to. The code and its specs, not a notes file, are how a feature's current behavior is learned.
 
-3. **During plan mode**, use the ticket description, comments, **every sub-task description from Phase 1** (each sub-task is a required slice of this story — the plan must cover all of them), acceptance criteria, **design comp summary from Phase 2.5**, **UX brief from Phase 2.8**, and **AGENTS.md context** as requirements. Explore the codebase to understand:
+3. **During plan mode**, use the ticket description, comments, **every sub-task description from Phase 1** (each sub-task is a required slice of this story — the plan must cover all of them), acceptance criteria, **design comp summary from Phase 2.5**, **UX brief from Phase 2.8**, **design record from Phase 2.9**, and **AGENTS.md context** as requirements. Explore the codebase to understand:
    - Which files need to be created or modified
    - Existing shared design-library components (`planning.designLibrary`: the `<prefix>`-prefixed components under its `<path>`) or the domain's own design-library components that can be reused
    - Existing patterns and conventions to follow (from AGENTS.md files)
@@ -328,7 +343,7 @@ A story that changes what a user sees gets its structure — placement in the ap
 
 3c. **When `skillsRepo.path` is set and the story edits files there:** read `${CLAUDE_SKILL_DIR}/skills-repo-plan.md` and follow it.
 
-4. **Write the plan** to the plan file as directed by plan mode.
+4. **Write the plan** to the plan file as directed by plan mode. When Phase 2.9 ran, the plan names the chosen design record (its path and section, and the owner's pick when there was one; for a page whose layout the design step chose, also the pick sheet's path and the other layouts in one line each, so the user can object at the plan gate), and gives each part of the page the library component the record names for it.
 
 5. **Present the plan** to the user for approval via `ExitPlanMode`.
 
@@ -448,6 +463,7 @@ Each agent receives:
 - Its specific slice of files to create/modify
 - All relevant context (existing patterns, imports, conventions from CLAUDE.md)
 - Its slice's refactor file list and the standard for each (5r)
+- For a slice that renders UI, the design record (Phase 2.9) and its images. It builds from the components the record names; a part it cannot build from one comes back to you as a gap, never as a hand-made stand-in. It also makes the test items the looks review needs (one, a typical number, many, none, and one with every text field at its limit) and reports how to reach each, with the limits
 - For skills-repo files, the story worktree path (5s), the only place it edits them
 
 Each agent must:
@@ -475,7 +491,7 @@ git diff --stat
 |---|---|
 | ≤5 files, one project | **One** agent (`model: sonnet`) covering AC **and** tests in a single pass |
 | Larger, or spanning projects | The AC + Unit Test split below, `model: sonnet` each |
-| Ticket carries a Stitch reference | Add the Design reviewer (`model: sonnet`) in either case |
+| Ticket carries a Stitch reference and Phase 2.9 left no design record | Add the Design reviewer (`model: sonnet`) in either case |
 
 **Hand every reviewer the change set.** Put the `git diff --stat` output and the changed-file list in
 the prompt and tell it to read `git diff -- <file>` for detail. A reviewer left to discover what
@@ -496,7 +512,7 @@ tool — it cannot grep at scale or run the test target below. A reviewer that c
    - Run the `test` target with `<checks.single>` for the affected projects only and confirm all pass
    - Flag any missing coverage for critical paths
 
-3. **Design Review agent** (`general-purpose`, `model: sonnet`) — *only if a Stitch design reference is in the ticket*
+3. **Design Review agent** (`general-purpose`, `model: sonnet`) — *only if a Stitch design reference is in the ticket and there is no design record; with one, the page is judged against it in Phase 6.6*
    - Compare component HTML/SCSS against the Stitch board referenced in the ticket (via `mcp__stitch__get_screen` if available, or screenshot)
    - Check: layout matches, typography matches, spacing/color tokens match, interactive states match
    - Report: `✓ Design matches` / `✗ Mismatch — <what differs>`
@@ -582,6 +598,12 @@ Runs after the Phase 6 gate is green, on every story Phase 2.8 did not skip. It 
 
 **When Phase 2.8 did not skip, so this phase runs:** read `${CLAUDE_SKILL_DIR}/ux-review.md` and follow it.
 
+## Phase 6.6: Looks Review (`giga-ux:visual-design`)
+
+Runs after Phase 6.5's reviewer has reported and before any fix, on every story Phase 2.9 did not skip. A fresh agent judges whether the page looks finished. Phases 6.5 and 6.6 share **one** fix round, and no change to the page ships after the reviewer's last look.
+
+**When Phase 2.9 did not skip, so this phase runs:** read `${CLAUDE_SKILL_DIR}/looks-review.md` and follow it.
+
 ## Discrepancies not fixed here — decide each one, recommend a story only when it earns one
 
 **When any finding is left unfixed in this story:** read `${CLAUDE_SKILL_DIR}/discrepancies.md` and follow it.
@@ -628,6 +650,9 @@ Board: <project name>
 
 ## UX Review
 <verdict per task and persona from Phase 6.5 · findings fixed>
+
+## Looks Review
+<design record and who chose the layout · outcome from Phase 6.6 · volumes, widths and themes seen · findings fixed>
 
 ## Discrepancies not fixed here
 <the § Discrepancies not fixed here block: every unfixed finding with its decision — existing key, recommended new story, or No follow-up with its reason>

@@ -28,10 +28,10 @@ On a board in the default `pr` mode, a first epic runs like this:
 | --- | --- | --- | --- |
 | [`/giga-workflow:epic-plan <EPIC-KEY>`](../plugins/giga-workflow/skills/epic-plan/SKILL.md) | once per epic | you | One gate, before it writes anything: the epic type it detected; the wave plan, to accept or amend; how to write it into the epic's plan file (replace the wave plan, append, skip, or rewrite all); the stories to create, and any split, backend first; whether Backlog stories move to To Do; and, with an Idea Board, to adopt, park or decline each idea its red team and domain expert raised. When the board still points at an epic that is not Done, it first asks whether to repoint that board, the default, or keep it and add a second board for a parallel track you approve. A new board then asks for its app and library paths. |
 | [`/giga-workflow:epic-next <board> [KEY]`](../plugins/giga-workflow/skills/epic-next/SKILL.md) | once per story, in a new session | you | To approve the pick: the story, its place in the epic, the branch it will cut, and the effort its plan file recommends. When the story waits on another epic's work (`blocked_by`), it names the board to work instead and stops, or offers a later story that is not blocked. |
-| [`/giga-workflow:jira <KEY>`](../plugins/giga-workflow/skills/jira/SKILL.md) | right after you approve the pick | `/giga-workflow:epic-next` | To approve the plan, with its UX decisions for you and any proposed split. When the ticket's text has drifted from the code, it first asks whether to replace the text with a revised version. |
+| [`/giga-workflow:jira <KEY>`](../plugins/giga-workflow/skills/jira/SKILL.md) | right after you approve the pick | `/giga-workflow:epic-next` | For a new or fully redesigned page of an app that sets `ownerPicksLayout`, to pick one of two or three layouts, before anything is planned. Then to approve the plan, with its UX decisions for you and any proposed split. When the ticket's text has drifted from the code, it first asks whether to replace the text with a revised version. |
 | [`/giga-workflow:epic-story-ship`](../plugins/giga-workflow/skills/epic-story-ship/SKILL.md) | once you have reviewed the diff | you | One gate, `Story ship`: the commit message, the sibling stories the audit found stale, any new stories to create, the PR, the merge and the cleanup, and any pending secrets-repo paths. Answer yes, no, or edit to change the message or strike an item. There is no second prompt. |
 
-After the plan gate, `/giga-workflow:jira` builds the story. It runs a review gate on the diff, then the build, typecheck, lint and test gate. When the story changes what a user sees, a UX review in the running app follows; the app is started through the skill `ux.devServerSkill` names, such as [`/giga-workflow:dev-server`](../plugins/giga-workflow/skills/dev-server/SKILL.md). It prints a test plan, with a decision for each discrepancy it did not fix. It never commits. A UX review that fails twice, or that stops for the owner, puts its decision to you.
+After the plan gate, `/giga-workflow:jira` builds the story. It runs a review gate on the diff, then the build, typecheck, lint and test gate. When the story changes what a user sees, a UX review in the running app follows; the app is started through the skill `ux.devServerSkill` names, such as [`/giga-workflow:dev-server`](../plugins/giga-workflow/skills/dev-server/SKILL.md). A looks review comes next: an agent that did not build the page judges from screenshots whether it looks finished, and can send it back. The two reviews share one round of fixes. `/giga-workflow:jira` then prints a test plan, with a decision for each discrepancy it did not fix. It never commits. A UX or looks review that fails twice, or that stops for the owner, puts its decision to you.
 
 `/giga-workflow:epic-story-ship` then runs two skills in order, behind its one gate:
 
@@ -94,6 +94,8 @@ On an `epic-branch` board, the epic closes after its PR merges: type `/giga-work
 
 It stops only when it needs you, such as for a decision it cannot settle, a story marked `loop: manual`, a merge conflict, a failed login, failures in a row, or a cross-actor test. A decision stop prints the question and the line that resumes the run: `/giga-workflow:epic-loop <board> --resume "<answer>"`.
 
+In an app whose `visualDesign.systems` entry sets `ownerPicksLayout`, a story that adds or fully redesigns a page waits for you to pick its layout. In any other app the design step chooses the layout, records it, and the story goes on. For a pick, the loop opens a page with two or three layouts side by side, and carries on with the stories that do not depend on that page. Answer in the chat, or with `/giga-workflow:epic-loop <board> --pick <KEY> "<answer>"`. The story is then built next. When every story left depends on the pick, the loop stops and says so.
+
 It also stops for anything in `workflow.loop.neverUnattended`, the repo's list of work a person must do. A board can narrow one of those entries for itself with `loop.unattendedAllowances`: what its stories may then do unattended, and what still comes to you. [`/giga-workflow:epic-config`](../plugins/giga-workflow/skills/epic-config/SKILL.md) shows and edits them.
 
 ### Cross-actor testing
@@ -118,7 +120,7 @@ The loop is not the only way in. On a board with a `crossActor` block, run the t
 A story builds what it says. A finding in what the story built is fixed in that story. New scope, and cuts or fixes outside the story, go to the Idea Board (`ideas.board`, rules in `ideas.policy`). They come from three skills:
 
 - `/giga-workflow:epic-plan`: its red team and domain expert.
-- `/giga-workflow:jira`: a story's UX frame and UX review, and a defect seen while building outside the story.
+- `/giga-workflow:jira`: a story's UX frame, UX review and looks review, and a defect seen while building outside the story.
 - `/giga-workflow:epic-review`: its UX review, red team and usage read.
 
 Only the owner adopts an idea. Only `/giga-workflow:epic-plan` turns an adopted idea into a story.

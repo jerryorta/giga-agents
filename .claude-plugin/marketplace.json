@@ -11,7 +11,7 @@
     {
       "name": "giga-ux",
       "source": "./plugins/giga-ux",
-      "description": "UX architecture and review: wireframe a feature before its visual design, review it in the running app after it is built, with blind first-click and expectation tests."
+      "description": "UX architecture, visual design and review: frame a feature before its visual design, design its views inside the app's design system, review how it works and how it looks after it is built, with blind first-click and expectation tests."
     },
     {
       "name": "giga-workflow",

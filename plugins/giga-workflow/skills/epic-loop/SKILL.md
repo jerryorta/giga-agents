@@ -1,9 +1,9 @@
 ---
 name: epic-loop
-description: "Run an epic board to empty, unattended. A thin in-session orchestrator that spawns one autonomous agent per story — each agent takes a single ticket from To Do all the way to merged on `<git.mainBranch>` — and surfaces to the user only when genuinely stuck. The orchestrator itself does no work beyond picking the next story, spawning, verifying, and recording, which is what lets a multi-day run stay small in context: $ARGUMENTS"
+description: "Run an epic board to empty, unattended. A thin in-session orchestrator that spawns one autonomous agent per story — each agent takes a single ticket from To Do all the way to merged on `<git.mainBranch>` — and surfaces to the user only when genuinely stuck, or when a new page waits for the owner to pick its layout. The orchestrator itself does no work beyond picking the next story, spawning, verifying, and recording, which is what lets a multi-day run stay small in context: $ARGUMENTS"
 ---
 
-Run an epic board to empty, unattended. A thin in-session orchestrator that spawns one autonomous agent per story — each agent takes a single ticket from To Do all the way to merged on `<git.mainBranch>` — and surfaces to the user only when genuinely stuck. The orchestrator itself does no work beyond picking the next story, spawning, verifying, and recording, which is what lets a multi-day run stay small in context: $ARGUMENTS
+Run an epic board to empty, unattended. A thin in-session orchestrator that spawns one autonomous agent per story — each agent takes a single ticket from To Do all the way to merged on `<git.mainBranch>` — and surfaces to the user only when genuinely stuck, or when a new page waits for the owner to pick its layout. The orchestrator itself does no work beyond picking the next story, spawning, verifying, and recording, which is what lets a multi-day run stay small in context: $ARGUMENTS
 
 **Usage:**
 - `/giga-workflow:epic-loop <board>` — every To-Do story on the board, until none remain. `--until-empty` says the same thing explicitly.
@@ -12,11 +12,14 @@ Run an epic board to empty, unattended. A thin in-session orchestrator that spaw
 - `/giga-workflow:epic-loop <board> --skip-triage` — skip the per-story readiness pre-flight.
 - `/giga-workflow:epic-loop <board> --model <m>` — override `loop.storyModel` for this run. A story's own `model:` front matter beats both.
 - `/giga-workflow:epic-loop <board> --resume "<answer>"` — restart the story that escalated an unresolved decision, with the answer supplied.
+- `/giga-workflow:epic-loop <board> --pick <KEY> "<answer>" [N]` — the owner picked a layout for a story that waits for one: build it, then carry on (Step 3b).
 - `/giga-workflow:epic-loop <board> --actor-passed [N]` — the paused story's cross-actor test passed: ship and merge it, then carry on until the board is empty. The paused story counts toward `N`, so `--actor-passed 1` ships only it.
 
 **Available boards:** any `epic.<board>.json` under `.claude/giga/` whose `hybridMode` is
 `false`, omitted or `"conditional"`. A `"conditional"` board ships every story unattended except one
-that needs cross-actor testing, which pauses the run before its PR (Step 3a).
+that needs cross-actor testing, which pauses the run before its PR (Step 3a). A story that adds or
+fully redesigns a page of an app whose design system sets `ownerPicksLayout` waits for the owner to pick its layout
+before it is built (Step 3b). Pages of every other app are built without a stop.
 
 > **Relationship to the other epic skills.** `/giga-workflow:epic-next` is the interactive single-story flow and
 > stays exactly as it is; this skill drives it, through in-session agents that reach the Atlassian
@@ -38,6 +41,7 @@ Repo-specific values come from `.claude/giga/config.json` at the repository root
 | `skillsRepo.branch` | the skills repo's live branch that commit must reach on `origin` | `main` |
 | `loop.ledgerDir` | the directory holding `<board>.jsonl`, the run's durable state | `~/.claude/epic-loop` |
 | `loop.neverUnattended` | the entries a board's `loop.unattendedAllowances` may narrow, checked in Step 0 | nothing to narrow: a board that sets `loop.unattendedAllowances` stops at Step 0 |
+| `visualDesign.systems` · `visualDesign.excludeApps` (top level) | which apps' new pages wait for the owner's layout pick (an entry with `ownerPicksLayout: true`), and which apps have no visual design step (Steps 2d.5, 3b) | no page waits for a pick; no app is left out |
 | `browser.runProfileLabel` | the browser profile the user connects for the run's browser checks (Step 1.4) | say "the profile you use for this repo" |
 | `browser.renderingFiles` | the regex for files that render UI, used by the Step 2d.5 browser check | count every changed file, so a `not-applicable` browser result always stops the run |
 | `notify` | the command that queues a desktop notification | send no desktop notification; the printed block is the only signal |
@@ -49,7 +53,7 @@ Repo-specific values come from `.claude/giga/config.json` at the repository root
 
 This skill's whole value is what it refuses to do. **As the orchestrator you may only:**
 
-- `Bash` — git status reads, `gh pr view`, `<plans.script>`, ledger appends
+- `Bash` — git status reads, `gh pr view`, `<plans.script>`, ledger appends, opening a pick sheet for the owner (Step 3b)
 - `Read` — the board config, the ledger, the epic's wave plan
 - `Agent` — spawn story / triage / research agents
 - `Write` — the ledger only
@@ -141,6 +145,8 @@ Line shapes:
 {"ts":"2026-08-05T14:05:02Z","type":"waveOrder","keys":["ABC-123","ABC-124","ABC-125","ABC-126","ABC-127","ABC-128"]}
 ```
 
+A layout pick (Step 3b) adds the report's `visual` to its `AWAITING_DESIGN_PICK` story line, and the owner's answer is a line of its own: `{"ts":"…","type":"designPick","key":"ABC-125","answer":"B, with A's header"}`. An answer that turns every layout down is a `designRedraw` line of the same shape. **A story waits for a pick** when its last `story` line is `AWAITING_DESIGN_PICK` and neither line follows it.
+
 On a `direct` board, and for a skill-only story, `pr` is `null`, and the summary table's PR column shows the story's short SHA instead.
 
 ## Step 1 — Pre-flight, once per run
@@ -184,6 +190,8 @@ Repeat until `maxStories` is reached, the board is empty, or an escalation fires
 
 ### 2a — Pick the next story
 
+**A story whose layout was answered comes first:** one whose `designPick` or `designRedraw` line follows its last `story` line. Its status is In Progress, so the board query below does not return it. While any story waits for a pick, take only a story that does not depend on it (Step 3b).
+
 ```bash
 python3 <plans.script> board --jql '<config.jql>'
 ```
@@ -202,13 +210,15 @@ Once the pick is made, compute the progress counts (below) and print `Working st
 Every child issue type (Story and Bug) counts; children moved out of the epic no longer have it as parent and drop out.
 
 Skip any key the ledger records as terminal-non-shipped (`BLOCKED`, or `FAILED` twice). Nothing left
-to pick → Step 4.
+to pick → Step 4, or Step 3b when a story still waits for a pick.
 
 **Cross-epic blockers.** Before spawning, apply `/giga-workflow:epic-next` Step 7.5 to the pick: the `blocked_by` front matter
 on the story and on its epic, checked in one `board --jql 'key in (…)'` call. If a blocker is not Done, record
 the story `BLOCKED <blocker>` in the ledger and take the next unblocked story. If nothing unblocked remains,
 escalate with the redirect line (`/giga-workflow:epic-next <blocker's board>`). An unattended run never works another board's
 epic on its own initiative.
+
+**Earlier pick.** In the same pass, note whether the plan file's front matter already carries `designPick:`; Step 2d.5 needs to know it was there before the spawn.
 
 **Per-story model.** Read the plan-file front matter key `model:` in the same pass as `blocked_by` and `loop: manual`. Bind
 `storyModel` as the story's `model:`, else `--model`, else `loop.storyModel`; 2c and the `--resume` / `--actor-passed` re-spawns of
@@ -273,7 +283,7 @@ Keep the prompt this small — the contract file carries the weight, and it neve
 > Read `${CLAUDE_SKILL_DIR}/autonomy-contract.md` in full and follow it verbatim. You are the
 > story agent for board `<board>`, story `<KEY>` — `<summary>`.
 >
-> Execute the chain: `/giga-workflow:epic-next <board> <KEY>` → implement via `/giga-workflow:jira` (Phase 6 gate green, Phase 6.5 UX review passed)
+> Execute the chain: `/giga-workflow:epic-next <board> <KEY>` → implement via `/giga-workflow:jira` (Phase 6 gate green, Phase 6.5 UX review and Phase 6.6 looks review passed)
 > → *(when `loop.evolutionAudit`)* `/giga-workflow:epic-evolution-audit` → `/giga-workflow:epic-story-complete --yes --merge`.
 >
 > End your turn with the §8 fenced JSON report and nothing after it.
@@ -286,6 +296,11 @@ On a board with `config.mergeMode === "direct"` the chain is the same: `--merge`
 
 On `--resume`, append: *"A previous attempt escalated this decision: `<question>`. The answer is:
 `<answer>`. Adopt it and proceed — do not re-open it."*
+
+On a story whose layout was picked, append: *"The owner picked this story's layout: `<answer>`. Record it and build
+it (contract §7.6); do not re-open it."* On a `designRedraw`: *"The owner turned every layout down: `<answer>`. Draw new
+ones from that and stop again (contract §7.6)."* Either way it was triaged before it paused, so skip 2b and take `needsActor` from
+its ledger line.
 
 On a `conditional` board, append one of:
 - `needsActor` yes: *"This story needs cross-actor testing (contract §7.5): `<scenario>`. Stop before
@@ -320,6 +335,7 @@ and the ticket's status with `python3 <plans.script> board --jql 'key = <KEY>'`.
 | Non-empty tree on a `<git.branchPrefix>` branch | implemented but never shipped — recoverable; treat as `FAILED` with that note, and let the retry run `/giga-workflow:epic-story-complete --yes --merge` on the existing diff rather than redoing the work |
 | PR `OPEN` and tree clean | `PR_OPEN_UNMERGED` — the merge is what failed, not the story |
 | Report says `AWAITING_ACTOR_TEST`, non-empty tree on its `<git.branchPrefix>` branch, no PR | genuinely `AWAITING_ACTOR_TEST` |
+| Report says `AWAITING_DESIGN_PICK`, clean tree, no `<git.branchPrefix><key-lower>-*` branch, the pick sheet exists, and the story's plan file has `## Design options` | genuinely `AWAITING_DESIGN_PICK`; anything missing → `FAILED` with that note |
 | Report says `SHIPPED` but no PR exists (on a direct board: the story's commit is not on `origin/<git.mainBranch>`), and it is not a shipped skill-only story (row above) | `FAILED`; trust the filesystem over the prose |
 
 ### 2d.5 — Decision-adherence check
@@ -328,7 +344,8 @@ Ground truth (2d) proves the story *shipped*. It cannot see whether the story sh
 thing — that is what this check is for, and it is the only safeguard standing between an unattended
 merge and a decision nobody sanctioned.
 
-Read the report's `decisions[]`, `reviews[]`, `allowances[]` and, when `loop.browserVerification` is set, `browser`.
+Read the report's `decisions[]`, `reviews[]`, `allowances[]`, `visual` and, when `loop.browserVerification` is set, `browser`.
+On an `AWAITING_DESIGN_PICK` report nothing is built, so check only the `decisions[]` and `allowances[]` rows.
 **Hard-stop the run (Step 3) on any of:**
 
 | Condition | Why it stops the run |
@@ -340,6 +357,10 @@ Read the report's `decisions[]`, `reviews[]`, `allowances[]` and, when `loop.bro
 | `browserVerification` set, `result: "not-applicable"`, and the PR touched a rendering file | contract §7: `not-applicable` is only for diffs with no rendered surface |
 | `conditional`, `needsActor` yes, and the story came back `SHIPPED` | contract §7.5: a story that needed a second persona merged without one |
 | an `allowances[]` entry whose `id` is not in `loop.unattendedAllowances`, or with no `evidence` | contract §5.1: a `neverUnattended` action ran under an allowance the board does not grant, or with nothing to check it by |
+| `SHIPPED` with `visual` missing, its `size` not `page`, `change` or `none`, or its `apps` missing or empty on a `page` or `change` | contract §8: nobody can tell whether a page was built, or whose |
+| `SHIPPED`, `visual.size: "page"`, an app in `visual.apps` whose `visualDesign.systems[]` entry has `ownerPicksLayout: true` (read the config, not the report), and neither a `designPick` ledger line for the story nor an earlier `designPick:` noted in 2a | contract §7.6: a new page shipped without the owner's pick. The report's own `pick` is not evidence |
+| `SHIPPED`, `visual.size` is `page` or `change`, and `looksReview` is not `ship` | contract §6.5: it shipped without a passed looks review |
+| `SHIPPED`, `visual.size` is not `page`, the PR changed a file in `config.routingFiles`, and `visual.why` does not say what the route change was | a new route is the usual sign of a new page |
 
 The rendering-file test is one ground-truth command. It counts the files, not their contents, so it
 is not a diff read:
@@ -376,12 +397,14 @@ as one would be wrong.
 Append one `story` line to the ledger with the resolved (not merely reported) status. When the report
 lists allowances, add their ids as `"allowances":["<id>"]`, so the owner can audit what ran under each.
 
+On an `AWAITING_ACTOR_TEST` line, add the report's `visual`: the resumed agent only ships, so Step 3a checks this one.
+
 Then recompute the progress counts as in 2a, after the ground-truth check has confirmed the ticket reached Done, and print
 `<done> of <total> stories complete`.
 
 Then `<notify> --clear` (with no `notify`, skip the notification handoff throughout). Inner skills queue a desktop notification on story
 completion; across an unattended run that would ping the user on every iteration. The orchestrator
-owns the notification handoff and fires exactly twice: once on escalation, once on run completion.
+owns the notification handoff and fires on escalation, on run completion, and when a story starts to wait for a layout pick (Step 3b).
 
 ### 2f — Decide
 
@@ -393,6 +416,7 @@ owns the notification handoff and fires exactly twice: once on escalation, once 
 | `BLOCKED` | Record, skip to the next story. |
 | `PR_OPEN_UNMERGED` | Record. If the block was `DIRTY` (conflict), escalate; otherwise skip on. |
 | `NEEDS_HUMAN` | Escalate (Step 3). |
+| `AWAITING_DESIGN_PICK` | Show the layouts and carry on with what does not depend on them (Step 3b). |
 | `AWAITING_ACTOR_TEST` | Pause (Step 3a). The run stops here, so no later story is built on unverified work. |
 
 **One bad ticket must not halt a three-day run** — that is why `BLOCKED` and exhausted `FAILED` skip
@@ -422,7 +446,8 @@ Triggers:
 - **auth failure** — the Jira token expired, or `gh` returned 403
 - an **unexpected dirty tree** at the top of an iteration (something outside the loop wrote to the repo)
 - **`loop.maxConsecutiveFailures` consecutive** non-`SHIPPED` outcomes — that is systemic, not
-  story-specific, and burning further Opus sessions on it is waste
+  story-specific, and burning further Opus sessions on it is waste. A story waiting for a layout pick
+  neither counts nor resets the count
 - a PR in `DIRTY` (real merge conflict)
 - the next story is marked `loop: manual` (Step 2a); print its key and the `/giga-workflow:epic-next <board> <KEY>`
   line, and nothing was built for it
@@ -480,7 +505,7 @@ When `config.crossActor` is absent, the board has no personas for `/giga-workflo
 A finding in the test is fixed in place on the same branch (actor testing finds *and* fixes). The
 fix rides into the same PR.
 
-**Resume (`--actor-passed`).** Take the last ledger line for the board. It must be
+**Resume (`--actor-passed`).** Take the last `story` ledger line for the board. It must be
 `AWAITING_ACTOR_TEST`, and `git branch --show-current` must be that line's branch. Otherwise stop and
 say which one is wrong. Then spawn one unnamed `general-purpose` agent at `loop.storyModel`:
 
@@ -490,10 +515,17 @@ say which one is wrong. Then spawn one unnamed `general-purpose` agent at `loop.
 > run `/giga-workflow:epic-story-complete --yes --merge`. Report `crossActor.needed: true`,
 > `source: "triage"`. End with the §8 fenced JSON report and nothing after it.
 
-Run 2d and 2d.5 on its report. Skip the `needsActor` row of 2d.5, because the test was run. Record the
+Run 2d and 2d.5 on its report. Skip the `needsActor` row of 2d.5, because the test was run, and check the `visual` rows on the paused line's `visual`. Record the
 result, then continue the loop at 2a with the remaining `maxStories`.
 
+## Step 3b — Wait for a layout pick
+
+**When a story comes back `AWAITING_DESIGN_PICK`, when `--pick` was passed, when the owner answers a waiting
+pick in chat, or when 2a looks for a story while one waits:** read `${CLAUDE_SKILL_DIR}/design-pick.md` and follow it.
+
 ## Step 4 — Board empty, or `maxStories` reached
+
+Never print the completion message while a story waits for a layout pick: that is a stop (Step 3b).
 
 Print `config.completionMessage` (board empty) or a stop-reason line, then a table built from this
 run's ledger lines:
@@ -528,6 +560,7 @@ When the epic closed, append ` · plan <NEXT-KEY>` to that message.
 - **`hybridMode` other than `false` / omitted / `"conditional"`** → refuse, point at `/giga-workflow:epic-config <board>`.
 - **`--actor-passed` with no paused story** (last ledger line is not `AWAITING_ACTOR_TEST`, or the
   checkout is on another branch) → say which, stop.
+- **`--pick` for a story that is not waiting** → list the stories that are, with their pick sheets, and stop.
 - **Dirty tree at pre-flight** → surface the paths, stop. Never stash or discard someone's work.
 - **Empty board result** → disambiguate finished-versus-expired-token per Step 1 before reporting
   completion.

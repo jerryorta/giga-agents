@@ -7,7 +7,7 @@ A Jira epic workflow in 15 skills. Plan an epic into waves, take one story at a 
 - **Jira**, through the Atlassian MCP connector, for status: transitions, comments and new issues.
 - **A plans repo**: a git repo of Markdown files, one per ticket, and a script the skills call to read and write them. Jira keeps status; the plans repo keeps content. The contract is in [The plans repo](../../docs/plans-repo.md).
 - **GitHub and the `gh` CLI** on a `pr` board, which opens and merges a pull request per story. On an `epic-branch` board you open the epic's one pull request yourself, and a `direct` board opens none.
-- **`giga-ux`**, optional. It runs the UX frame and UX review in `/giga-workflow:jira` and the whole-app UX review in `/giga-workflow:epic-review`. Without it, `/giga-workflow:jira` skips its UX phases.
+- **`giga-ux`**, optional. It runs the UX frame, visual design, UX review and looks review in `/giga-workflow:jira`, and the whole-app UX review in `/giga-workflow:epic-review`. Without it, `/giga-workflow:jira` skips those phases. Name each app's design system in [`visualDesign`](../giga-ux/README.md#with-an-empty-config).
 
 ## With an empty config
 
@@ -23,7 +23,7 @@ The epic path comes first, in the order an epic runs. **Started by** says whethe
 | --- | --- | --- |
 | [`/giga-workflow:epic-plan`](skills/epic-plan/SKILL.md) | plan an epic into waves, create its stories and point its board at it, once per epic | you |
 | [`/giga-workflow:epic-next`](skills/epic-next/SKILL.md) | pick the board's next story and cut its branch, once per story, in a new session | you |
-| [`/giga-workflow:jira`](skills/jira/SKILL.md) | plan, build and gate one story, and leave the diff unstaged | `/giga-workflow:epic-next` |
+| [`/giga-workflow:jira`](skills/jira/SKILL.md) | design, plan, build and gate one story, and leave the diff unstaged; it asks you to pick the layout of a new page where the app's design system sets `ownerPicksLayout` | `/giga-workflow:epic-next` |
 | [`/giga-workflow:epic-story-ship`](skills/epic-story-ship/SKILL.md) | take a reviewed story to main and Done behind one gate | you |
 | [`/giga-workflow:epic-evolution-audit`](skills/epic-evolution-audit/SKILL.md) | check the epic's other open stories against what shipped | `/giga-workflow:epic-story-ship`; you, before `/giga-workflow:epic-story-complete`, when the story settled something its siblings depend on |
 | [`/giga-workflow:epic-story-complete`](skills/epic-story-complete/SKILL.md) | commit and push the story; on a `pr` board, open its PR and move the ticket to In Review, and with `--merge` merge it to Done. Everything after its gate is one script, `scripts/ship.py` | `/giga-workflow:epic-story-ship`, or `/giga-workflow:epic-next` when you let it carry on; you, when someone must review the PR first |
@@ -37,4 +37,4 @@ The epic path comes first, in the order an epic runs. **Started by** says whethe
 | [`/giga-workflow:dev-server`](skills/dev-server/SKILL.md) | start and watch a dev server or Storybook | `/giga-workflow:jira`'s UX review, when `ux.devServerSkill` names it; Claude, whenever a task runs the app |
 | [`/giga-workflow:clean-exit`](skills/clean-exit/SKILL.md) | stop what this session and checkout left running, before `/exit` | you |
 
-`/giga-workflow:epic-loop` runs the per-story skills itself, with no gate: each story's agent runs `/giga-workflow:epic-next`, `/giga-workflow:jira`, `/giga-workflow:epic-evolution-audit` when `loop.evolutionAudit` is set, and `/giga-workflow:epic-story-complete --yes --merge`, whose one script call merges each story unattended.
+`/giga-workflow:epic-loop` runs the per-story skills itself, with no gate but your pick of a new page's layout, in the apps that ask for one (`ownerPicksLayout`): each story's agent runs `/giga-workflow:epic-next`, `/giga-workflow:jira`, `/giga-workflow:epic-evolution-audit` when `loop.evolutionAudit` is set, and `/giga-workflow:epic-story-complete --yes --merge`, whose one script call merges each story unattended.

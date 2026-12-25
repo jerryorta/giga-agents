@@ -4,7 +4,7 @@ Claude Code plugins for product, UX and delivery workflows, built and run every 
 
 | Plugin | What it does |
 | --- | --- |
-| [`giga-ux`](plugins/giga-ux/README.md) | UX architecture and review, in one skill and three agents. Wireframe a feature, page or flow before its visual design, review it in the running app once it is built, and test its labels on someone who has never seen the app. |
+| [`giga-ux`](plugins/giga-ux/README.md) | UX architecture, visual design and review, in two skills and four agents. Frame a feature, page or flow before its visual design, design its views inside the app's design system, review whether it works and whether it looks finished once it is built, and test its labels on someone who has never seen the app. |
 | [`giga-workflow`](plugins/giga-workflow/README.md) | A Jira epic workflow in 15 skills. Plan an epic into waves, take one story at a time from ticket to merged pull request, or run a whole board unattended. |
 | [`giga-angular`](plugins/giga-angular/README.md) | Seven Angular skills that take your repo's conventions from config. They write Storybook stories, place component and global state, scaffold a domain, check theming and accessibility, and promote a component to a shared library. |
 | [`giga-standards`](plugins/giga-standards/README.md) | Write-time coding standards. When an agent writes a file, a hook injects the constraints sections, anti-patterns, standards fragments, library-type standard and nearest `AGENTS.md` that govern it, routed by a table in your repo's config. |
@@ -37,7 +37,7 @@ To enable them for everyone working in a repo, commit this to the repo's `.claud
 }
 ```
 
-Components are namespaced by the plugin: `/giga-ux:ux-design`, the agents `giga-ux:ux-architect`, `giga-ux:ux-reviewer` and `giga-ux:ux-blind-user`, `/giga-workflow:epic-next`, `/giga-angular:create-storybook` and so on. Where config names a skill (`ux.devServerSkill`, `workflow.epicCloseSkill`), use the namespaced name, e.g. `giga-workflow:dev-server`.
+Components are namespaced by the plugin: `/giga-ux:ux-design`, the agents `giga-ux:ux-architect`, `giga-ux:ux-reviewer`, `giga-ux:visual-reviewer` and `giga-ux:ux-blind-user`, `/giga-workflow:epic-next`, `/giga-angular:create-storybook` and so on. Where config names a skill (`ux.devServerSkill`, `workflow.epicCloseSkill`), use the namespaced name, e.g. `giga-workflow:dev-server`.
 
 ## Quickstart
 
@@ -134,6 +134,23 @@ The plugins carry the method; each repo keeps its own data in `.claude/giga/conf
     "devServerSkill": "giga-workflow:dev-server",
     "viewportDoc": "docs/viewports.md",
     "backNavigationRule": "docs/constraints.md § Back Navigation"
+  },
+  "visualDesign": {
+    "systems": [
+      {
+        "name": "Acme",
+        "apps": ["web"],
+        "ownerPicksLayout": true,
+        "doc": "docs/design/acme.md",
+        "rulebooks": ["libs/acme/themes/AGENTS.md", "libs/acme/design-library/AGENTS.md"],
+        "components": ["libs/acme/design-library/src/lib"],
+        "stylesheet": "/styles.css",
+        "indexHtml": "apps/web/src/index.html",
+        "themes": ["acme-dark", "acme-light"],
+        "widths": [390, 1280]
+      }
+    ],
+    "excludeApps": ["legacy-web"]
   },
   "angular": {
     "prefix": "acme",
@@ -389,6 +406,8 @@ The plugins carry the method; each repo keeps its own data in `.claude/giga/conf
 | `ux.brandVoice.guides` | the voice guide checked for each app's copy |
 | `ux.devServerSkill` | the skill that starts the app for a review |
 | `ux.viewportDoc` · `ux.backNavigationRule` | breakpoints beyond 320 px, 390 px and 768–1023 px; the repo's rule for in-app Back |
+| `visualDesign.systems` | one entry per design system: the apps it covers, its doc and rulebooks, the folders that hold its components, the stylesheet and `index.html` its mockups copy, its themes with the owner's own first, the mockup widths (window widths), and `ownerPicksLayout`: `true` stops a story that adds or fully redesigns a page until you pick its layout; without it the design step chooses. Without an entry, the design step works from the board's design spec or the app's theme library, and finds the app's component libraries from its rulebooks and imports |
+| `visualDesign.excludeApps` | apps left out of the design step, the looks review and the component check |
 | `angular.prefix` · `angular.storybook` | the component prefix that names the Storybook review container, the module that exports it, the example stories to copy, and the Storybook app a new domain's design library registers with (`storybook.app`) |
 | `angular.componentState` · `angular.ngrxDocs` · `angular.globalStoreSkill` | the reference stores and state standards a SignalStore follows; the local NgRx docs clone (`$NGRX_DOCS` wins); the skill that builds a global store slice |
 | `angular.globalStore` | the global-store slice layout (`folder-per-slice` or `flat`); each store library's path, barrel alias, registration file and reference slices; the store standards; optional Firestore helpers (by key) and rules, which turn on the Firestore section |
