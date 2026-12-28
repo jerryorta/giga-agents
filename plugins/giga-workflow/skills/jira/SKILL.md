@@ -56,6 +56,16 @@ select:<jira.mcpPrefix>getAccessibleAtlassianResources,<jira.mcpPrefix>getJiraIs
 Add the Stitch trio to that same call **only when the ticket actually carries a Stitch reference**
 (Phase 2.5 tells you): `mcp__stitch__get_project,mcp__stitch__list_screens,mcp__stitch__get_screen`.
 
+## New ideas: on or off
+
+Ideas are **off** when the prompt that started this story says so (an `/giga-workflow:epic-loop --no-ideas` run), or when the board (`.claude/giga/epic.<board>.json`) whose `epicKey` is this story's epic sets `"newIdeas": false`. Otherwise they are on, and every step below stands as written. When off, this section wins over any step, here or in a file it points to, that asks for an idea or writes one:
+
+- **No ideas is the normal result.** Nothing goes to the Idea Board, no `## Ideas for the Idea Board` section is written, and nobody explains why there are none.
+- **The reviews still run,** and still judge and veto the story's own work. A fault in it is fixed in this story, as always.
+- **Tell every UX, looks and code review agent you dispatch, and every agent that builds:** *"Ideas are off: return no idea and no New scope (`none`). Give a finding outside this story's work one line at most."*
+- **An older or out-of-scope finding** (an `existing` finding, a `Remove` verdict, a defect noticed while building) gets at most one line in the § Discrepancies not fixed here table, with the decision `No follow-up`: never a new story, never an edit to a sibling. The owner's own remarks, and acceptance this story deferred, are not ideas and keep their usual decision.
+- **One exception, never silent:** something that could lose people's work, expose data or break the app goes in the report for the owner, at the top of the test plan (autonomous: `ownerWarnings` in the final report too). It still does not go on the board.
+
 ## Subagent budget
 
 A subagent's bill is **its turn count × its context size × its model rate**, not a flat fee. Three rules follow, and every phase below applies them:
@@ -398,7 +408,7 @@ After the user approves the plan (i.e., after exiting plan mode):
 
 Implement according to the approved plan using a **team of parallel agents**. Divide work into as many agents as makes sense for the scope, then run a mandatory review gate before proceeding to Phase 6.
 
-**Build the story as written.** Implementation proposes nothing. A defect noticed while building, outside this story, is one Idea Board entry (`ideas.board`) with `source: "build"` only when it meets the idea policy (`ideas.policy`) § Entry threshold and nothing matches it (§ Check for a match first; otherwise a plans-file note), never a slice, a branch or a ticket. One that qualifies but cannot be written goes under `## Ideas for the Idea Board` in the story's plan file (Phase 2.8). Tell every 5a agent to report only a defect that breaks or visibly mars a task, never an idea, and to act on none of it.
+**Build the story as written.** Implementation proposes nothing. A defect noticed while building, outside this story, is one Idea Board entry (`ideas.board`) with `source: "build"` only when it meets the idea policy (`ideas.policy`) § Entry threshold and nothing matches it (§ Check for a match first; otherwise a plans-file note), never a slice, a branch or a ticket. One that qualifies but cannot be written goes under `## Ideas for the Idea Board` in the story's plan file (Phase 2.8). With ideas off, § New ideas: on or off decides instead. Tell every 5a agent to report only a defect that breaks or visibly mars a task, never an idea, and to act on none of it.
 
 ### 5s: Skills-repo worktree — only when the plan edits the skills repo
 
@@ -658,7 +668,7 @@ Board: <project name>
 <the § Discrepancies not fixed here block: every unfixed finding with its decision — existing key, recommended new story, or No follow-up with its reason>
 
 ## Ideas sent to the Idea Board
-<each entry written this story — kind · title · source — or "none">
+<each entry written this story — kind · title · source — or "none"; leave the section out when ideas are off>
 
 
 ## Edge Cases

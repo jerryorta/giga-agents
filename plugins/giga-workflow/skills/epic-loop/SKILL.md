@@ -11,6 +11,7 @@ Run an epic board to empty, unattended. A thin in-session orchestrator that spaw
 - `/giga-workflow:epic-loop <board> --dry-run` — resolve the next story and print the exact agent prompt. Spawns nothing.
 - `/giga-workflow:epic-loop <board> --skip-triage` — skip the per-story readiness pre-flight.
 - `/giga-workflow:epic-loop <board> --model <m>` — override `loop.storyModel` for this run. A story's own `model:` front matter beats both.
+- `/giga-workflow:epic-loop <board> --no-ideas` — no story of this run raises new ideas; the reviews still run. Beats the board's `newIdeas`.
 - `/giga-workflow:epic-loop <board> --resume "<answer>"` — restart the story that escalated an unresolved decision, with the answer supplied.
 - `/giga-workflow:epic-loop <board> --pick <KEY> "<answer>" [N]` — the owner picked a layout for a story that waits for one: build it, then carry on (Step 3b).
 - `/giga-workflow:epic-loop <board> --actor-passed [N]` — the paused story's cross-actor test passed: ship and merge it, then carry on until the board is empty. The paused story counts toward `N`, so `--actor-passed 1` ships only it.
@@ -90,6 +91,10 @@ boards and stop.
 **Validate `hybridMode`.** It must be `false`, omitted or `"conditional"`; any other value (a legacy
 `true`) → stop and point at `/giga-workflow:epic-config <board>` to set `"conditional"`. Bind
 `conditional = config.hybridMode === "conditional"`.
+
+**Bind `ideasOff`:** true when `--no-ideas` was passed or `config.newIdeas` is `false` (absent = `true`, ideas on). What it
+changes is in `/giga-workflow:jira` § New ideas: on or off. When the run had `--no-ideas`, put it on every
+`/giga-workflow:epic-loop` command this run prints for the user, because a new invocation starts without it.
 
 Bind the `config.loop` block, applying these defaults when the field is absent:
 
@@ -294,6 +299,9 @@ them from the board config.
 On a board with `config.mergeMode === "direct"` the chain is the same: `--merge` has no effect there, and
 `/giga-workflow:epic-story-complete --yes` fast-forwards `<git.mainBranch>` to the story and pushes it.
 
+When `ideasOff`, append: *"Ideas are off for this run: follow `/giga-workflow:jira` § New ideas: on or off, and
+report `ideas: 0`."*
+
 On `--resume`, append: *"A previous attempt escalated this decision: `<question>`. The answer is:
 `<answer>`. Adopt it and proceed — do not re-open it."*
 
@@ -398,6 +406,9 @@ Append one `story` line to the ledger with the resolved (not merely reported) st
 lists allowances, add their ids as `"allowances":["<id>"]`, so the owner can audit what ran under each.
 
 On an `AWAITING_ACTOR_TEST` line, add the report's `visual`: the resumed agent only ships, so Step 3a checks this one.
+
+When the report's `ownerWarnings` is not empty, add it to the line as `"ownerWarnings"` and print each one now, as
+`<KEY> · needs your attention — <warning>`. Step 4 prints them again.
 
 Then recompute the progress counts as in 2a, after the ground-truth check has confirmed the ticket reached Done, and print
 `<done> of <total> stories complete`.
@@ -515,6 +526,8 @@ say which one is wrong. Then spawn one unnamed `general-purpose` agent at `loop.
 > run `/giga-workflow:epic-story-complete --yes --merge`. Report `crossActor.needed: true`,
 > `source: "triage"`. End with the §8 fenced JSON report and nothing after it.
 
+When `ideasOff`, append 2c's ideas-off line.
+
 Run 2d and 2d.5 on its report. Skip the `needsActor` row of 2d.5, because the test was run, and check the `visual` rows on the paused line's `visual`. Record the
 result, then continue the loop at 2a with the remaining `maxStories`.
 
@@ -541,11 +554,14 @@ Epic loop — <config.name> (<config.epicKey>) — <done> of <total> stories com
 Shipped <N> · blocked <M> · failed <K>     Ledger: <loop.ledgerDir>/<board>.jsonl
 ```
 
+Under the table, print every `ownerWarnings` entry of the run's ledger lines, with its key; print nothing when there are none.
+
 The header counts are recomputed fresh as in 2a. When the board is empty, count the epic's open children
 (`python3 <plans.script> board --jql 'parent = <config.epicKey> AND statusCategory != Done'`). If the result is `[]`, invoke
 `/<epicCloseSkill> closed <config.epicKey>` and print its block under the table. It is idempotent, so it is safe even if
 the last story's cleanup already ran it. Then print `Review: /giga-workflow:epic-review <config.epicKey> — before /giga-workflow:epic-plan <NEXT-KEY>`;
-the loop never runs the review itself, because the owner decides what it finds.
+the loop never runs the review itself, because the owner decides what it finds. Leave the `Review:` line out when
+`config.newIdeas` is `false`.
 
 Check for a dev server or Storybook still listening from this checkout; if one is, report its port and pid
 as a leak for the owner to stop (or `/giga-workflow:clean-exit`), not a normal state.

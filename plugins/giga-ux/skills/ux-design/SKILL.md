@@ -60,6 +60,15 @@ A question about what exists ("can a user reach their notes?") is a single `giga
 - **Ask when the evidence is split.** Blind runs that disagree, a brand word against a plain word with no passing expectation test, or a cut that would change what the story promised: one question to the owner, with your recommendation. Never settle it by guessing. Autonomous sessions take it through the autonomy contract's decision ladder; still open, it is `NEEDS_HUMAN`.
 - **Recommend; the owner decides.** Before: recommend dropping or shrinking part of the story as a Decision for the owner; without a yes, the story is built as written. After: give a `Remove` verdict on an element that costs the user more than it gives (a duplicate entry point, a competing label, clutter on a top-task path). A `Remove` verdict, and any finding in something the story did not build, is a recommendation: it goes to the story's plans file for the owner, reaches the Idea Board only through its § Entry threshold (batched, § Review step 10), never goes into the revision, and never blocks the story.
 
+## When ideas are off
+
+The dispatch says when ideas are off. The method, the verdicts and the veto over the story's own work do not change. What changes is what goes beyond that work, and this section wins over any other in this skill:
+
+- **Ideas** and **New scope** are `none`, and nothing is meant for the Idea Board. That is a complete result.
+- An `existing` finding or a `Remove` verdict gets one line at most, with no proposal to build on.
+- Something outside the story that could lose people's work, expose data or break the app is still reported, marked **For the owner**.
+- An epic review returns fit and drift, plus anything marked **For the owner**.
+
 ## Before — Frame
 
 Produce a **UX brief** — one section per heading, in this order. Start from what is already decided: read any spec, plan or design board for the piece first. The brief fills their gaps and lists each conflict as a decision for the owner; it does not re-decide them. **At most three decisions for the owner per story**, the ones that change what the user meets; settle the rest from the app's own patterns and say so in the brief. An unattended run never defaults them silently: they join one list per epic for the owner (`/giga-workflow:jira` Phase 2.8).

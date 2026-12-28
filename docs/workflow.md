@@ -123,4 +123,6 @@ A story builds what it says. A finding in what the story built is fixed in that 
 - `/giga-workflow:jira`: a story's UX frame, UX review and looks review, and a defect seen while building outside the story.
 - `/giga-workflow:epic-review`: its UX review, red team and usage read.
 
+To turn new ideas off, set `"newIdeas": false` on the board, or pass `--no-ideas` to `/giga-workflow:epic-loop` or `/giga-workflow:epic-review` for one run. The reviews still run and the story's own faults are still fixed; `/giga-workflow:epic-review` then reports fit, drift and release only. `/giga-workflow:epic-plan` does not read the setting.
+
 Only the owner adopts an idea. Only `/giga-workflow:epic-plan` turns an adopted idea into a story.

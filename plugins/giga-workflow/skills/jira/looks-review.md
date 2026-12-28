@@ -33,7 +33,7 @@ Where they meet on one element:
 
 With no fail from either, fix the severity-1 and polish findings in place and re-run Phase 6; the UX review is not repeated.
 
-`existing` findings take the same path as the UX review's: a decision under § Discrepancies not fixed here, and the Idea Board only through its § Entry threshold.
+`existing` findings take the same path as the UX review's: a decision under § Discrepancies not fixed here, and the Idea Board only through its § Entry threshold. With ideas off (`SKILL.md` § New ideas: on or off), tell the reviewer so when you dispatch it, and nothing reaches the board.
 
 ## Nothing ships unseen
 

@@ -5,7 +5,7 @@ description: "Review a finished epic against the whole app: does what it shipped
 
 # Epic review
 
-**Usage:** `/giga-workflow:epic-review <EPIC-KEY>`
+**Usage:** `/giga-workflow:epic-review <EPIC-KEY> [--no-ideas]`
 
 Each story in an epic was reviewed on its own. This review asks what only the finished whole shows: whether the features fit the app, whether the stories drifted apart, and what the app would be better without.
 
@@ -27,6 +27,15 @@ Repo-specific values come from `.claude/giga/config.json` at the repository root
 | `ux.devServerSkill` (top level) | the skill that runs the app for the UX lens | use the URL the dispatcher gave; with none, the app cannot be run |
 | `epicCloseSkill` | the epic-close block that names the next epic (Step 6) | write `/giga-workflow:epic-plan <next epic>` |
 | `ux.brandVoice.guides[]` (top level) | the voice guide handed to the UX lens | pass `none yet` |
+
+## Ideas on or off
+
+Ideas are **off** when `--no-ideas` is passed, or when the board whose `epicKey` is this epic sets `"newIdeas": false` (Step 1; a board borrowed by key prefix does not count). Otherwise they are on, and every step stands as written. When off, the review reports fit, drift and release only:
+
+- Skip Step 2, the red team in Step 3, and Step 4. Nothing is written to the Idea Board. Entries still waiting in story plan files stay there for a later review with ideas on.
+- Add to the UX agent's prompt: *"Ideas are off: return fit and drift only, no idea, no New scope and no recommended removals. Still report, marked For the owner, anything that could lose people's work, expose data or break the app."*
+- In Steps 5 and 6, leave out the `Ideas` lines, and give the drift line in the report. `Next:` is `/giga-workflow:epic-plan <NEXT-KEY>` alone.
+- One exception, never silent: something that could lose people's work, expose data or break the app goes in the report and the plan file as `Needs you: <what, and its evidence>`, still not on the board.
 
 ## Step 1 — Resolve the epic
 
@@ -51,7 +60,7 @@ A story that could not reach the Idea Board left its ideas in its plan file unde
 Load the dev-server skill (`ux.devServerSkill`) and make sure the app is running; never stop a server you did not start. Then spawn both in one message:
 
 - **Whole-app UX** — one `giga-ux:ux-reviewer` agent: *"Run `giga-ux:ux-design` § Epic review on `<app>` at `localhost:<port>` (already running — do not start another). The epic shipped: `<Shipped one-liners>`. Brand voice guide: `<the app's guide from ux.brandVoice.guides, or none yet>`."*
-- **Red team** — one read-only `general-purpose` agent (`model: sonnet`): argue against what shipped. What overlaps with something the app already had, what grew the navigation without earning it, what a user would not miss? Give it the Shipped one-liners, the app's routes and nav components, and the declined ideas with their reasons. Return the cuts, fixes or adds that have observed evidence, most severe first, or "no cuts, no adds — the epic covers its goal".
+- **Red team** — one read-only `general-purpose` agent (`model: sonnet`): argue against what shipped. What overlaps with something the app already had, what grew the navigation without earning it, what a user would not miss? Give it the Shipped one-liners, the app's routes and nav components, and the declined ideas with their reasons. Return the cuts, fixes or adds that have observed evidence, most severe first, or "no cuts, no adds — the epic covers its goal". Tell it that a review that raises no idea is a complete result, and never to look for one to have one.
 
 While they run, read the **release flag** yourself. `$epicPath` names the flag that hides the epic from users until release, usually in its `## Release` section, with where the flag is stored. Read its production value read-only, through the MCP server or CLI that reaches that store, such as the Firebase MCP's document read for a Firestore flag document. Never change it: turning it on is the owner's release step. Record one of:
 

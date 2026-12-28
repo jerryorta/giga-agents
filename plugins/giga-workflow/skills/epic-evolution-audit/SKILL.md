@@ -105,6 +105,7 @@ Read `.claude/giga/epic.<board>.json` and bind fields as `config.field`. Fields 
 
 - `config.epicKey` — the parent epic to audit children of
 - `config.epicEvolutionRules` — board-specific **addenda** to the four canonical rules; `null` means the board opted out
+- `config.newIdeas` — `false` turns new ideas off, as does a prompt that says ideas are off (`/giga-workflow:jira` § New ideas: on or off). Stale siblings are still found and edited; Step 6 passes the limit on new stories to the agent
 - `config.commitScope` — passed into the audit context (optional)
 
 If `config.epicEvolutionRules` is `null`, print a one-line note that the board opted out, and stop.
@@ -202,6 +203,9 @@ Comments (most recent first):
 
 ### Board-specific addenda
 <verbatim copy of config.epicEvolutionRules; omit this subheading when the array is empty>
+
+### Ideas are off
+<only when ideas are off, else omit this subheading: "Recommend a new story only when acceptance already written in this epic needs it, or the owner asked for it. No new story is a normal result; this wins over any rule above that expects one.">
 
 ## Candidate siblings to audit
 <for each: KEY — summary — current status>

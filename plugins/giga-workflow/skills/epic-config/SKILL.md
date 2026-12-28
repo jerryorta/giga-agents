@@ -65,6 +65,7 @@ routingFiles      <count> file(s)
 conventions       <count> item(s)
 designReferences  <"(none)" or summary of keys>
 epicEvolutionRules <count> board addenda, or "(canonical only)" when [] / "(opted out)" when null
+newIdeas          <true | false, or "true (default)" when absent>
 loop.unattendedAllowances <count> allowance(s), or "(none)" when absent or []
 loop.browserProfile <value or "(unset)">
 ─────────────────────────────────────────────────────
@@ -100,6 +101,7 @@ Parse the user's request and update the in-memory config object accordingly. Com
 | `set designReferences.<key> to <value>` | Update or create key in `designReferences` object |
 | `clear designReferences` | Set `designReferences` to `null` |
 | `set loop.browserProfile to <name>` | Set `loop.browserProfile`, creating `loop` when absent; the Chrome profile `/giga-workflow:epic-loop` connects once in Step 1.4. `clear loop.browserProfile` removes it |
+| `turn ideas off` / `turn ideas on` | Set `newIdeas` (top level) to `false` / `true`. `false`: reviews still run and the story's own faults are still fixed, but no story or epic review raises new ideas; `/giga-workflow:epic-plan` does not read it (`/giga-workflow:jira` § New ideas: on or off). Absent = `true`. `--no-ideas` on `/giga-workflow:epic-loop` or `/giga-workflow:epic-review` turns them off for one run |
 | `add allowance: <id>` | Append `{ "id", "narrows", "allows": [], "stillEscalates": [] }` to `loop.unattendedAllowances`, creating `loop` and the array when absent |
 | `edit allowance <id>` | Change that allowance's `narrows`, or add or remove its `allows` / `stillEscalates` items |
 | `remove allowance <id>` | Remove it; an empty array may be dropped |

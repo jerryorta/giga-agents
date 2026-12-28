@@ -103,6 +103,11 @@ no `ArtifactData` in your context — goes in the story's plan file under `## Id
 where `/giga-workflow:epic-review` posts it; a note that fails the threshold never goes under that
 heading. A finding in what this story built is never an idea: fix it here. Report how many you wrote in the §8 `ideas` field.
 
+**When ideas are off** (your prompt says so, or your board sets `"newIdeas": false`), no idea is written anywhere and
+`ideas` is `0`: `/giga-workflow:jira` § New ideas: on or off replaces the paragraph above. Raising none is a normal, complete result.
+Something that could lose people's work, expose data or break the app still reaches the owner, one line each in
+the §8 `ownerWarnings` field.
+
 ## 5. Escalate, do not improvise
 
 Return `NEEDS_HUMAN` (§8) — leaving the branch in place, uncommitted, for a human to pick up — for
@@ -497,6 +502,7 @@ FAILED whenever the model emphasises it; a fenced block is immune to that.)
     }
   ],
   "ideas": 0,
+  "ownerWarnings": [],
   "slices": 1,
   "files_changed": 6,
   "summary": "one sentence, past tense, what shipped",
@@ -540,6 +546,8 @@ triage marked as needing it that comes back `SHIPPED` stops the run. On other bo
 `null`.
 
 **`visual` is machine-checked on every board.** `size` is Phase 2.9's answer and `why` is what decided it, or why it was skipped. `apps` names the apps whose views the story changes, as in `devServers[].app`, and `[]` for `none`. `pick` is the owner's answer, `null` when there is none; never write your own choice there. `looksReview` is `"ship"` only when the reviewer saw the last visible change. `recommended` is the layout you suggest, or the one Phase 2.9 chose where the owner does not pick. `needs` lists the gaps and design-system bends each direction asks the owner to accept, its questions for the owner, and any UX decision you took a default on, one line each; where Phase 2.9 chose, it lists what the choice left out. A page without the owner's pick in an app that sets `ownerPicksLayout`, or a `page` or `change` that shipped without `looksReview: "ship"`, stops the run.
+
+**`ownerWarnings`** carries the one exception of §4 when ideas are off: what could lose people's work, expose data or break the app, outside this story's work, one plain line each. The orchestrator prints them to the owner. `[]` when there are none, and when ideas are on.
 
 **`allowances` is machine-checked as well.** List every allowance you relied on (§5.1), or `[]` when
 you relied on none. An entry whose `id` is not in your board's `loop.unattendedAllowances`, or that

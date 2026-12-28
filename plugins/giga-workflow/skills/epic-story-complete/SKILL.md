@@ -100,6 +100,8 @@ Before composing the commit message, scan the **current conversation transcript*
 - A clarification that a sibling/discovery story was waiting on.
 - **Every unfixed discrepancy that earned a story.** This covers `/giga-workflow:jira`'s "Discrepancies not fixed here" block, and every item this story's plan file records as not built (`existing` UX-review findings, deferred items, owner remarks). A `story` finding is never one: it is fixed in this story, and an unfixed one is a stop, not an evolution item. New scope is never an evolution item: it is on the Idea Board (`ideas.board`) when it meets `ideas.policy` § Entry threshold, and only the owner's adoption there leads to a story. Each needs a decision: an edit to the existing sibling whose scope it is, a new story (grouped one per area), or **No follow-up** with a one-line reason. Recommend a story only when the finding is worth tracking (a user-facing defect, a real flow gap, a release risk, an owner ask), never because a finding exists. A finding with no decision is lost once the story ships; a "No follow-up" decision is recorded, not minted.
 
+**With ideas off** (`config.newIdeas` is `false`, or the run's prompt says so; `/giga-workflow:jira` § New ideas: on or off), an older or out-of-scope finding is `No follow-up`, never an item here. A new story is an item only when acceptance already written in this epic needs it, or the owner asked for it.
+
 This is a **transcript read, not a research task** — it needs no tool calls. Do not spawn an agent and do
 not re-fetch what the session already knows.
 
