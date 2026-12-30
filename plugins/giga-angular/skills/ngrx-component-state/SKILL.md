@@ -175,7 +175,7 @@ Two shapes are equally canonical:
 <name>.store.spec-setup.ts    ← stubs and createStore the feature specs share
 features/
   with-<concern>.feature.ts        ← one cohesive concern per file
-  with-<concern>.feature.spec.ts   ← its spec, beside it
+  with-<concern>.feature.spec.ts   ← its spec, beside it, when it has behavior to test
 ```
 
 **The `features/` split is decided by concern count and cohesion, never by line count alone.** Split when the concerns stop reading well together: a root holding two concerns, each with its own state + methods + cleanup, splits whatever its size, and a store with one concern stays one file.
@@ -200,7 +200,7 @@ Write files in dependency order, named as the reference names them:
 
 1. Multi-file shape: one feature file per cohesive concern, each with its own state slice (start with the most independent).
 2. The store — for the multi-file shape, the composition root: shared identity + one `withFeature` line per concern, in dependency order. Split by the Phase 3 rule (concerns that each own state, methods and cleanup), or when a file passes the size limit the repo's standards set.
-3. Specs — one beside each feature and one for the root, per `testing.md`. Stubs the specs share go in `<name>.store.spec-setup.ts`; exclude `src/**/*.spec-setup.ts` in the lib's `tsconfig.lib.json` and include it in `tsconfig.spec.json`.
+3. Specs — beside a feature or the root only where it has behavior worth a test, per the repo's testing rules and `testing.md`; the root's spec never repeats a feature's cases. Stubs the specs share go in `<name>.store.spec-setup.ts`; exclude `src/**/*.spec-setup.ts` in the lib's `tsconfig.lib.json` and include it in `tsconfig.spec.json`.
 
 Rules while writing:
 
@@ -214,7 +214,7 @@ Rules while writing:
 ## Phase 5 — Verify
 
 1. `npx nx run <project>:lint` — clean on the touched files.
-2. `npx nx run <project>:test` — new specs pass.
+2. `npx nx run <project>:test` — specs pass.
 3. Type-check consumer sites: `inject(StoreName)` resolves cleanly.
 4. Component-scoped stores — confirm the component has `providers: [StoreName]` (DI fails at runtime with no compile error otherwise).
 5. Absence — search the store, its features and the template for empty states, `length === 0`, zero counts, "not found" and create-vs-open branches over a Firestore-backed slice: each reads the facade's confirmed signal, and a spec covers an empty cached snapshot showing the loading state, not the empty one.

@@ -479,7 +479,9 @@ Each agent receives:
 Each agent must:
 - Refactor its slice's listed files and save its refactor snapshot before any feature edit (5r)
 - Follow all project conventions from CLAUDE.md
-- Write unit tests alongside the code
+- Follow the repo's testing rules (`docs.constraints`). Where they are silent: write a test only for a specific, realistic mistake that the compiler, another test or the running app would not catch, once, at the lowest layer that owns the behavior. No spec is owed per file
+- Delete the redundant and presentational tests in the specs of the files it refactors, when the repo's testing rules call for it
+- Report the tests added and removed, with the mistake each new `describe` or lone test catches
 - Run the `lint` and `test` targets with `<checks.single>` and fix any failures before reporting done
 - Run `<checks.antiPatterns> <every file you touched>` — a `blocker` hit is a standards violation to fix, not to exempt (the commit hook will refuse it anyway)
 - Scope those targets to its own slice's projects — never `run-many` across the workspace
@@ -518,9 +520,11 @@ tool — it cannot grep at scale or run the test target below. A reviewer that c
    - Report: `✓ AC met` / `✗ AC not met — <what's missing>`
 
 2. **Unit Test agent** (`general-purpose`, `model: sonnet`)
-   - Verify tests cover: component creation, key behaviors, edge cases, guard logic
+   - Judge the tests against the repo's testing rules (`docs.constraints`), in both directions
+   - **Missing:** a risky behavior with no test (permissions, money, data loss, dates, parsing, state transitions, races, failure paths, the bug being fixed)
+   - **Redundant:** a test to delete, because it repeats a case another layer owns, takes the same branch as another case, or checks creation, a default, a constant, pass-through or presentation. Name the test that already covers it, or the reason it catches nothing
    - Run the `test` target with `<checks.single>` for the affected projects only and confirm all pass
-   - Flag any missing coverage for critical paths
+   - Report both lists; an empty list is a valid result. Never ask for a test to raise coverage
 
 3. **Design Review agent** (`general-purpose`, `model: sonnet`) — *only if a Stitch design reference is in the ticket and there is no design record; with one, the page is judged against it in Phase 6.6*
    - Compare component HTML/SCSS against the Stitch board referenced in the ticket (via `mcp__stitch__get_screen` if available, or screenshot)
