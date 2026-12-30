@@ -221,7 +221,7 @@ Stories to create (none yet, or Step 7.5 splits):
   (or: none)
 
 Status moves (Step 10.5):
-  <epicKey> epic: Backlog → <jira.createStatus>        ← only if the epic is in Backlog
+  <epicKey> epic: Backlog or Done → <jira.createStatus>   ← only if the epic is in Backlog, or Done and an adopted idea of its own brings it back
   Every story created above → <jira.createStatus>       ← always; created straight into it, or moved there if Jira put it in Backlog
   Already in Backlog: <KEY-A>, <KEY-B> → <jira.createStatus>?   ← ask; one may be parked on purpose
   (or: none)
@@ -249,7 +249,8 @@ Proposed splits (Step 7.5):
   (or: none)
 
 Challenge (Step 6.7) — Idea Board: <ideas.board>   (omit the block when ideas.board is absent)
-  Adopted earlier, not yet a story: <summary> ← <entry ids> → new story in wave <n>   (or: none)
+  Adopted earlier for this epic, not yet a story: <summary> ← <entry ids> → new story in wave <n>   (or: none)
+  Adopted for other epics, not yet a story: <n> → each is built in its own epic: /giga-workflow:epic-plan <KEY>   (or: none)
   New:  add · <title> — <evidence>          (ranked by severity; or: none — the epic covers its goal)
         cut · <KEY or title> — <evidence>
         fix · <title> — <evidence>
