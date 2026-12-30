@@ -480,8 +480,12 @@ Each agent must:
 - Refactor its slice's listed files and save its refactor snapshot before any feature edit (5r)
 - Follow all project conventions from CLAUDE.md
 - Follow the repo's testing rules (`docs.constraints`). Where they are silent: write a test only for a specific, realistic mistake that the compiler, another test or the running app would not catch, once, at the lowest layer that owns the behavior. No spec is owed per file
+- Time the new tests by the repo's testing rules; where they are silent:
+  - **Before the code**, watched to fail first: a bug fix, and logic whose right answer the ticket already settles (permissions, money and limits, dates, parsing, state transitions).
+  - **Not in this slice:** every other new test. List it for Phase 6.7 instead: the behavior, the mistake it would catch, the layer that owns it
+  - **Existing tests** keep running. Update one only where the ticket changes the behavior it checks; any other failure is a regression to fix in the code
 - Delete the redundant and presentational tests in the specs of the files it refactors, when the repo's testing rules call for it
-- Report the tests added and removed, with the mistake each new `describe` or lone test catches
+- Report the tests added and removed, with the mistake each new `describe` or lone test catches, and the list for Phase 6.7 (an empty list is a valid result)
 - Run the `lint` and `test` targets with `<checks.single>` and fix any failures before reporting done
 - Run `<checks.antiPatterns> <every file you touched>` — a `blocker` hit is a standards violation to fix, not to exempt (the commit hook will refuse it anyway)
 - Scope those targets to its own slice's projects — never `run-many` across the workspace
@@ -501,7 +505,7 @@ git diff --stat
 
 | Diff | Reviewers |
 |---|---|
-| ≤5 files, one project | **One** agent (`model: sonnet`) covering AC **and** tests in a single pass |
+| ≤5 files, one project | **One** agent (`model: sonnet`) covering AC **and** tests in a single pass, with the slices' Phase 6.7 lists |
 | Larger, or spanning projects | The AC + Unit Test split below, `model: sonnet` each |
 | Ticket carries a Stitch reference and Phase 2.9 left no design record | Add the Design reviewer (`model: sonnet`) in either case |
 
@@ -521,10 +525,11 @@ tool — it cannot grep at scale or run the test target below. A reviewer that c
 
 2. **Unit Test agent** (`general-purpose`, `model: sonnet`)
    - Judge the tests against the repo's testing rules (`docs.constraints`), in both directions
-   - **Missing:** a risky behavior with no test (permissions, money, data loss, dates, parsing, state transitions, races, failure paths, the bug being fixed)
+   - Hand it the slices' Phase 6.7 lists. A listed test is not missing: judge whether it is worth writing, and strike it when it is not
+   - **Missing:** a risky behavior with no test and not on the list (permissions, money, data loss, dates, parsing, state transitions, races, failure paths, the bug being fixed). One that belongs before the code is written now, in 5c; any other joins the list
    - **Redundant:** a test to delete, because it repeats a case another layer owns, takes the same branch as another case, or checks creation, a default, a constant, pass-through or presentation. Name the test that already covers it, or the reason it catches nothing
    - Run the `test` target with `<checks.single>` for the affected projects only and confirm all pass
-   - Report both lists; an empty list is a valid result. Never ask for a test to raise coverage
+   - Report missing, redundant and the final Phase 6.7 list; an empty list is a valid result. Never ask for a test to raise coverage
 
 3. **Design Review agent** (`general-purpose`, `model: sonnet`) — *only if a Stitch design reference is in the ticket and there is no design record; with one, the page is judged against it in Phase 6.6*
    - Compare component HTML/SCSS against the Stitch board referenced in the ticket (via `mcp__stitch__get_screen` if available, or screenshot)
@@ -617,6 +622,18 @@ Runs after the Phase 6 gate is green, on every story Phase 2.8 did not skip. It 
 Runs after Phase 6.5's reviewer has reported and before any fix, on every story Phase 2.9 did not skip. A fresh agent judges whether the page looks finished. Phases 6.5 and 6.6 share **one** fix round, and no change to the page ships after the reviewer's last look.
 
 **When Phase 2.9 did not skip, so this phase runs:** read `${CLAUDE_SKILL_DIR}/looks-review.md` and follow it.
+
+## Phase 6.7: Settled Tests
+
+Runs once the behavior has stopped changing: after Phase 6.5 and 6.6 have passed and their fix round is done, or straight after the Phase 6 gate when both were skipped. Skip it, and say so, when the 5b list is empty and nothing since then calls for a test.
+
+1. **Settle the list.** Start from 5b's final list. Drop what the reviews changed away; add a behavior the fix round introduced only when it passes the same rule.
+2. **Write them in one pass.** Up to five tests: write them yourself. More: **one** agent (`model: sonnet`), handed the acceptance criteria, the list and the changed files.
+3. **Expect what the ticket says, not what the code does.** Take each expected value from the acceptance criteria or the rule behind it. A test that disagrees with the code has found a bug or an unclear ticket: never change the expectation to make it pass.
+4. **See each risky one fail.** For permissions, money, data loss, dates, state transitions, races and failure paths, break the line the test guards, confirm it fails, then undo that edit by hand. Never `git checkout`, `git restore` or `git stash` to undo it: the story is uncommitted.
+5. **Re-run the checks.** Only specs changed: `typecheck`, `lint` and `test` for those projects, in one call. A bug fixed here: the whole Phase 6 gate, and a visible change goes back to the looks reviewer (`looks-review.md` § Nothing ships unseen).
+
+Report the tests written with the mistake each catches, and any listed test dropped with its reason.
 
 ## Discrepancies not fixed here — decide each one, recommend a story only when it earns one
 

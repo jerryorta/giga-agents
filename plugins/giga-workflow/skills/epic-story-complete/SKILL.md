@@ -57,7 +57,7 @@ Repo-specific values come from `.claude/giga/config.json` at the repository root
 
 ## When to use / when not to
 
-Use after `/giga-workflow:epic-next <board>` + `/giga-workflow:jira <KEY>` complete a story and you've reviewed the unstaged diff. Tests, lint, typecheck, and the build gate already passed during `/giga-workflow:jira` Phase 6 — this skill trusts those results and does not re-run them by default. Pass `--build` for a final safety net.
+Use after `/giga-workflow:epic-next <board>` + `/giga-workflow:jira <KEY>` complete a story and you've reviewed the unstaged diff. Tests, lint, typecheck, and the build gate already passed during `/giga-workflow:jira` Phase 6, and again for the tests added in Phase 6.7 — this skill trusts those results and does not re-run them by default. Pass `--build` for a final safety net.
 
 Refuse and stop when:
 

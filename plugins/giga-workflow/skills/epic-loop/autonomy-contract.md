@@ -263,7 +263,7 @@ leaves a record implying the work was reviewed.
 
 The same applies to the `/giga-workflow:jira` Phase 6 gate — build, typecheck, lint and test must be green in
 hand, not merely started, before you proceed — and to its Phase 6.5 UX review, whose verdict must
-be in hand with every severity-2+ finding fixed, every severity-1 `story` finding fixed in place, and no screen `owed`. The same holds for its Phase 6.6 looks review: outcome `Ship`, no fail, nothing `owed`, given on the page as it ships: a visible change made after it goes back to the reviewer first.
+be in hand with every severity-2+ finding fixed, every severity-1 `story` finding fixed in place, and no screen `owed`. The same holds for its Phase 6.6 looks review: outcome `Ship`, no fail, nothing `owed`, given on the page as it ships: a visible change made after it goes back to the reviewer first. Its Phase 6.7 comes last: the settled tests are written, or the list is empty, and their checks are green. A behavior changed later (browser verification, a cross-actor finding) gets its test before the ship too, when the testing rules call for one.
 
 **UX recommendations are never yours to act on.** A recommended cut, a `Remove` verdict, an `existing` finding or a rewording of a string this story did not write is recorded for the owner (plans file, and the Idea Board by §4), never built, removed or rewritten. Build the story as written.
 
@@ -419,7 +419,7 @@ diff exists: you may upgrade a story to needing it, never downgrade one. Record 
 report's `crossActor` field either way.
 
 **When it is needed:** run everything up to and including the Phase 6 gate, the Phase 6.5 UX review,
-the Phase 6.6 looks review, §7 browser verification and `/giga-workflow:epic-evolution-audit`, then stop. Do **not** run `/giga-workflow:epic-story-complete`
+the Phase 6.6 looks review, the Phase 6.7 settled tests, §7 browser verification and `/giga-workflow:epic-evolution-audit`, then stop. Do **not** run `/giga-workflow:epic-story-complete`
 or `/giga-workflow:epic-merge-pr`. Leave the work on the feature branch, uncommitted, and return
 `AWAITING_ACTOR_TEST` with a `crossActor.scenario`: one line naming the actor, the action, the
 verifier and what the verifier must see, e.g. *"Owner uploads a file; a Member sees it in the file list
@@ -562,7 +562,7 @@ has no `evidence`, stops the run.
   → /giga-workflow:jira <KEY>               # implement; Phase 6 gate: build + typecheck + lint + test, all green
                               # UX frame (2.8) and visual design (2.9) before the plan
                               # §7.6 — with ownerPicksLayout, a new or redesigned page with no pick stops HERE: AWAITING_DESIGN_PICK
-                              # UX review (6.5), then looks review (6.6), after the gate
+                              # UX review (6.5), then looks review (6.6), after the gate; then the settled tests (6.7)
 browser verification          # §7 — only when the board sets loop.browserVerification (sonnet sub-agent, §6.9)
 /giga-workflow:epic-evolution-audit         # only when the board config sets loop.evolutionAudit
                               # §7.5 — a story needing cross-actor testing stops HERE: AWAITING_ACTOR_TEST

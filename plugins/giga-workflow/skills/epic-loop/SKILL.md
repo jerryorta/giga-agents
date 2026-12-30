@@ -288,7 +288,7 @@ Keep the prompt this small — the contract file carries the weight, and it neve
 > Read `${CLAUDE_SKILL_DIR}/autonomy-contract.md` in full and follow it verbatim. You are the
 > story agent for board `<board>`, story `<KEY>` — `<summary>`.
 >
-> Execute the chain: `/giga-workflow:epic-next <board> <KEY>` → implement via `/giga-workflow:jira` (Phase 6 gate green, Phase 6.5 UX review and Phase 6.6 looks review passed)
+> Execute the chain: `/giga-workflow:epic-next <board> <KEY>` → implement via `/giga-workflow:jira` (Phase 6 gate green, Phase 6.5 UX review and Phase 6.6 looks review passed, Phase 6.7 settled tests green)
 > → *(when `loop.evolutionAudit`)* `/giga-workflow:epic-evolution-audit` → `/giga-workflow:epic-story-complete --yes --merge`.
 >
 > End your turn with the §8 fenced JSON report and nothing after it.
